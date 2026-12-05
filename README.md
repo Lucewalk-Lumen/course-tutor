@@ -1,95 +1,35 @@
-# course-tutor
+# 课研导师 · 使用说明
 
-**课程伴学精灵(蒲公英)** · v2.4.0 · `agent`
+## 这是什么
 
-> Course companion agent (teacher edition) with full build source — roster, analytics, weekly reports
+「课研导师」是一款帮你把课程资料**创作成可交互数字教材**的专家：支持自建主题、即时判分与四类互动练习，还能一键产出动态教学课件。教材是纯前端、离线可跑的阅读器包：生成即得，双击就能看，排序/填空/连线/热区随做随判。包内分两层——**教材层**（阅读/判分/星图/主题）与**视觉氛围层**（粒子与生物背景，只影响观感）。全程对话即可完成，不保存任何密钥。
 
+## 你能做什么
 
-Part of the [Lucewalk Lumen](https://github.com/Lucewalk-Lumen/about-me) collection.
+- **生成数字教材**：把课程三件套（`config.json` / `knowledge_hub.json` / `socratic_testset.md`，可选 `quiz_bank.md`）一键生成可交互的沉浸式数字教材——即时判分练习、术语表、知识星图、间隔复习。详见 `references/digital_textbook_build.md`；**什么是数字教材、要满足哪些现行标准**见 `references/digital_textbook_standards.md`。
+- **动态教学课件**：说「把某一节课做成互动课件」，产出一页可动手的互动课件（活场景 + 练习闭环），适合课堂演示。详见 `references/courseware_and_paper.md`。
+- **教材 16 题选择题试卷**：说「根据教材某范围出 16 道选择题」，产出固定版式 Word 试卷（答题卡 + 题目 + 答案解析）。详见 `references/courseware_and_paper.md`。
+- **出题 / 组卷**：按命题双向细目表出任意题型的卷子，附答案与评分要点。详见 `references/exam_generation.md`。
+- **主题自建**：教材默认一套「海底」主题；想换观感，在阅读页左下角「自定义主题」填名称与配色即可得到整套全站主题（可记忆、可删除、可导出分享），内容与功能不变。
+- **课程资产上云与发布**：把课程资料放进你的腾讯文档并发布课程版本，改完发一版，下次生成自动用最新内容。
 
+## 三步上手
 
-## What it does
+1. 准备课程三件套（没有的话，说「用示例课演示」，包内自带《组织学习理论》示范）；
+2. 说「**把这门课生成数字教材**」，生成器跑完即得教材包；
+3. 双击 `shell/index.html` 打开教材，即可阅读与作答。
 
-- **Roster import & learning analytics** — class rosters in, participation and mastery analytics out
-- **Nine audit-ready Python modules** — calendar, datakit, mastery, points, report, tdoc, usage-log, viz, warn
-- **Weekly teaching briefings** — what happened, who is falling behind, what to do next
-- **Data hub config** — `data_hub_config.json` makes the data plane explicit and extensible
-- **Student-edition build pipeline** — `scripts/` includes build_student.py and the full student-variant source
+## 数据在哪、怎么流
 
-## How it works
+- 教材生成**纯本地、零依赖**：资料在你手里，产物在你机器上；
+- 教材内容按可信本地文件处理（源自教师本人文件，页面直接渲染）；
+- 生成器会做目标—活动—评价对齐体检与教材质检，并如实产出「正式出版 / 书号 / 封装 / 平台备案」等尚未完成的门槛清单（不夸大）；
+- 教材内的作答记录只保存在你自己的浏览器里；「导出学情回流 JSON」是否外传由你决定。
 
-- Single agent, nine composable modules — each module is a readable, auditable Python file
-- The data hub keeps the agent stateless: files in, structured state out
-- Full source ships with the package, so every computation can be checked
+## 偶尔读得慢或超时（上云 / 发布时）
 
-## Agent roster
+单个云端文件偶尔响应慢或超时，**不是文件坏了、也不是没连上**，过一会儿或换种方式重试通常就好；处理策略：自动重试、必要时换通道。这种情况下**不要重建数据中枢**。
 
-| Agent | Role |
-|---|---|
-| `course-tutor` | 课程伴学专家 |
+## 想了解更细的口径
 
-## Install
-
-1. Download the package zip from [Releases](https://github.com/Lucewalk-Lumen/course-tutor/releases) or clone this repo;
-2. Unzip keeping the internal manifest structure intact;
-3. Import/register in WorkBuddy (custom connector → trust & enable).
-
-
-## Version
-
-Current release: **v2.4.0**. See the package manifest for details.
-
-
-## License
-
-MIT — see [LICENSE](LICENSE).
-
-
----
-
-## How to use / 如何使用
-
-This is an **expert package / skill for the WorkBuddy AI assistant**.
-
-**Prerequisites · 前置条件**
-- WorkBuddy installed and signed in (latest version recommended).
-- Prepare your own materials first (e.g. your literature library / course outline) — the agent works under a "stay faithful to the source, cite the page" rule.
-
-**Import / enable · 导入 / 启用**
-1. Download the package zip from this repo's **Releases**, or clone the repo; keep the `.codebuddy-plugin/` manifest intact.
-2. In WorkBuddy, *custom connector → trust & enable*, or import the expert / enable the skill from the skill center.
-3. Run one minimal example below to confirm the output matches your standards.
-
-**Minimal example · 最小示例**
-> 导入我的学生花名册,生成本周学情周报与预警。
-
-
-**Portability · 可移植性** — Delivered for WorkBuddy; won't run as-is elsewhere, but the methodology is documented in plain text and can be re-implemented on another platform. Knowledge is portable even if the runtime isn't.
-
-**More · 更多**
-Full onboarding & per-line guidance: portal [Lucewalk Lumen · 沐光行客](https://github.com/Lucewalk-Lumen/about-me) → "How to use". Issues: open one on this repo.
-
-<details>
-<summary><strong>📖 中文说明(Chinese README)</strong></summary>
-
-# 课程伴学精灵(蒲公英)
-
-**课程伴学精灵·教师版(含完整源码):花名册、学情分析、周报,九个可审计 Python 模块**
-
-- 版本:v2.4.0 · 类型:agent
-- 版本真源:包内 `.codebuddy-plugin/plugin.json` 的 `version` 字段
-- 所属合集:[Lucewalk Experts 门户](https://github.com/Lucewalk-Lumen/about-me)(全部产品目录与品牌说明)
-
-## 安装
-
-1. 从本仓库 [Releases](https://github.com/Lucewalk-Lumen/course-tutor/releases) 页下载该包 zip(或直接克隆仓库);
-2. 解压后**保持内部清单结构不变**(`.codebuddy-plugin/` 目录);
-3. 在 WorkBuddy 中导入/注册(自定义连接器入口 → 信任并启用)。
-
-能力详解见上方英文文档;品牌与全部产品目录见门户仓库。
-
-## 许可
-
-MIT——详见 [LICENSE](LICENSE)。
-
-</details>
+生成映射、质检项、换肤路线，包内 `references/` 都有对应说明；也可以直接问专家，它会把当前口径讲给你听。

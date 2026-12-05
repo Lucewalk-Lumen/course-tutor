@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<!--
+  动态教学课件 · 通用骨架（复制本文件后按课题替换占位符）
+  替换清单：
+  1. <title> 与导航环节名
+  2. SYMS：本课的视觉词汇表（SVG 工厂）
+  3. SCENE：状态 → 舞台场景 class
+  4. 环节 sections（每节含 eyebrow 页码标注）
+  5. GAMES / QUIZ 题库
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>〔课题名〕· 动态教学课堂 | 〔教材版本〕</title>
+<style>
+:root{
+  --night:#0E2A47; --ink:#14283E; --paper:#EEF4F9; --card:#FFFFFF;
+  --accent:#E8552F; --gold:#FFC53D; --blue:#4AA3DF; --ok:#2E9E6B;
+  --line:#D5E2EC; --radius:18px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;background:var(--paper);color:var(--ink);line-height:1.7;}
+h1,h2,h3{font-weight:400;letter-spacing:.02em;}
+button{font-family:inherit;cursor:pointer;}
+
+/* ===== 导航 ===== */
+.nav{position:sticky;top:0;z-index:100;background:var(--night);color:#fff;display:flex;align-items:center;
+  padding:0 18px;height:58px;box-shadow:0 2px 12px rgba(14,42,71,.25);overflow-x:auto;white-space:nowrap;}
+.nav::-webkit-scrollbar{display:none;}
+.nav .brand{font-size:20px;color:var(--gold);margin-right:14px;flex:none;}
+.nav a{color:#B9CFE4;text-decoration:none;font-size:15px;padding:6px 12px;border-radius:99px;flex:none;transition:all .2s;}
+.nav a:hover{background:rgba(255,255,255,.12);color:#fff;}
+.nav a.on{background:var(--gold);color:var(--night);font-weight:700;}
+
+/* ===== 舞台（签名元素：随全页操作实时变化）===== */
+.stage{position:relative;height:78vh;min-height:520px;overflow:hidden;}
+.sky{position:absolute;inset:0;background:linear-gradient(#5FB4EC,#9AD6F5 55%,#CFEAF8);transition:filter 1s;}
+/* 每种状态一组 .sky.w-xxx 规则：背景、云、粒子容器、场景物体姿态 */
+.scene-objects{position:absolute;bottom:66%;left:0;right:0;}   /* 物体抬到 66%，避免被 dock 遮挡 */
+.stage-veil{position:absolute;inset:0;background:linear-gradient(rgba(10,28,48,.42),transparent 42%,rgba(10,28,48,.28));pointer-events:none;}
+.stage-copy{position:absolute;top:34px;left:40px;color:#fff;text-shadow:0 2px 14px rgba(10,30,50,.5);}
+.stage-copy h1{font-size:clamp(40px,7vw,74px);}
+.stage-copy .lead{font-size:clamp(15px,2vw,19px);max-width:560px;}
+
+/* ===== 顶部控制台（dock）===== */
+.dock{position:absolute;left:16px;right:16px;bottom:14px;z-index:6;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  background:rgba(9,26,46,.74);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:10px 16px;color:#fff;}
+.dock .grp{display:flex;flex-direction:column;gap:3px;}
+.dock .glab{font-size:11px;color:#9FC1DC;letter-spacing:.18em;font-weight:700;}
+.dock .row{display:flex;gap:4px;flex-wrap:wrap;}
+.dock .wbtn{width:36px;height:36px;border-radius:9px;padding:3px;line-height:0;background:rgba(255,255,255,.1);border:1.5px solid transparent;}
+.dock .wbtn:hover{background:rgba(255,255,255,.3);}
+.dock .wbtn.on{border-color:var(--gold);background:rgba(255,197,61,.28);}
+.dock .dbtn{min-width:32px;height:28px;border-radius:8px;padding:0 7px;background:rgba(255,255,255,.1);
+  border:1.5px solid transparent;color:#E7F1F9;font-size:12.5px;font-weight:700;}
+.dock .dbtn.on{border-color:var(--gold);color:var(--gold);}
+.dock .fgrp{flex:1;min-width:180px;}
+.dock input[type=range]{width:100%;accent-color:var(--gold);height:22px;}
+.stage-readout{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.32);border-radius:12px;
+  padding:6px 16px;font-size:17px;font-weight:700;white-space:nowrap;}
+.stage-readout .lab{font-size:11px;color:var(--gold);display:block;letter-spacing:.2em;}
+@media(max-width:720px){
+  .stage{min-height:620px;}
+  .dock{left:10px;right:10px;bottom:10px;padding:8px 10px;gap:10px;flex-wrap:nowrap;overflow-x:auto;}
+  .dock::-webkit-scrollbar{display:none;}
+  .dock .glab{display:none;}
+  .dock .wbtn{width:34px;height:34px;flex:none;}
+  .dock .stage-readout{font-size:15px;padding:5px 12px;}
+}
+
+/* ===== 通用环节 ===== */
+section{max-width:1080px;margin:0 auto;padding:64px 22px 10px;}
+.sec-head{margin-bottom:26px;}
+.sec-head .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.18em;color:var(--blue);background:#E1F0FA;border-radius:6px;padding:2px 10px;margin-bottom:10px;}
+.sec-head h2{font-size:34px;}
+.sec-head .hl{color:var(--accent);}
+.sec-head .sub{color:#5A7186;margin-top:6px;font-size:15.5px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 4px 18px rgba(20,40,62,.06);padding:26px;}
+.btn{border:none;border-radius:12px;padding:10px 22px;font-size:16px;background:var(--blue);color:#fff;font-weight:700;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+@media(max-width:820px){.grid3{grid-template-columns:1fr;}}
+
+/* ===== 符号网格 / 出题（按需保留）===== */
+.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px;}
+.symcell{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 6px 8px;text-align:center;}
+.symcell.on{border-color:var(--accent);background:#FFF3ED;}
+.symcell svg{width:56px;height:56px;display:block;margin:0 auto;}
+.qq{padding:18px 0;border-bottom:1px dashed var(--line);}
+.qq .qo button{border:2px solid var(--line);background:#F7FAFD;border-radius:10px;padding:8px 18px;font-size:15.5px;}
+.qq .qo button.right{border-color:var(--ok);background:#E9F7F0;color:var(--ok);font-weight:700;}
+.qq .qo button.wrong{border-color:var(--accent);background:#FDEEE9;color:var(--accent);}
+.qq .qexp{display:none;margin-top:10px;background:#F3F8FB;border-left:4px solid var(--blue);padding:8px 14px;border-radius:0 10px 10px 0;}
+.qq .qexp.show{display:block;}
+
+@media (prefers-reduced-motion: reduce){ *{animation:none !important;transition:none !important;} }
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="brand">〔课题〕</div>
+  <a href="#s1" class="on">① 导入</a>
+  <a href="#s2">② 〔环节〕</a>
+  <!-- … 5–7 个环节 + 教师指引 -->
+</nav>
+
+<header class="stage" id="stage">
+  <div class="sky" id="sky">
+    <!-- 场景层：云/粒子/闪电/雾沙容器 + .scene-objects（物体抬到 bottom:66%） -->
+  </div>
+  <div class="stage-veil"></div>
+  <div class="stage-copy">
+    <p style="font-size:13px;font-weight:700;letter-spacing:.16em;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.45);border-radius:99px;padding:3px 14px;display:inline-block;">〔教材版本 · 章节 · 页码〕</p>
+    <h1>〔课题名〕</h1>
+    <p class="lead">这片舞台是"活"的——接下来每一次操作，都会真实地改变它。</p>
+  </div>
+  <div class="dock" id="dock">
+    <div class="stage-readout" id="stageReadout">〔初始状态〕</div>
+    <div class="grp"><span class="glab">〔主控维度1，如：天气〕</span><div class="row" id="dockWx"></div></div>
+    <div class="grp"><span class="glab">〔主控维度2，如：风向〕</span><div class="row" id="dockDir"></div></div>
+    <div class="grp fgrp"><span class="glab">〔主控维度3〕 <span class="fval" id="dockFval"></span></span>
+      <input type="range" id="dockForce" min="0" max="12" step="1" value="2"></div>
+  </div>
+</header>
+
+<section id="s1">
+  <div class="sec-head">
+    <span class="eyebrow">环节一 · 情境导入（课本 P__ · 图_._）</span>
+    <h2>〔标题，含 <span class="hl">高亮关键词</span>〕</h2>
+    <p class="sub">〔一句话说明这里的操作方式〕</p>
+  </div>
+  <div class="card">〔环节内容〕</div>
+</section>
+<!-- s2…sN：每环节一个 section，结构同上 -->
+
+<footer style="text-align:center;color:#7A93A8;font-size:13.5px;padding:46px 20px 30px;">
+  〔课题〕动态教学课件 · 依据〔教材版本·页码〕编制 · 供课堂教学使用
+</footer>
+
+<script>
+/* ===== 1. 符号工厂（本课视觉词汇表）===== */
+const SYMS = {
+  // key: { name:'中文名', svg:'<svg viewBox="0 0 100 100">…</svg>' }
+};
+const SYM_ORDER = [/* 顺序=课本图表顺序 */];
+
+/* ===== 2. 舞台状态机（全页唯一状态 + 单一渲染函数）===== */
+const wx = { type: SYM_ORDER[0], dir: '〔维度2默认〕', force: 2 };
+const SCENE = {
+  // key: { cls:'w-xxx', drops:0, flakes:0, … }
+};
+const skyEl = document.getElementById('sky');
+function apply() {
+  const sc = SCENE[wx.type] || SCENE[SYM_ORDER[0]];
+  skyEl.className = 'sky ' + sc.cls;
+  // 重建粒子 / 响应风效 / 更新读数条 …
+  document.getElementById('stageReadout').innerHTML =
+    `<span class="lab">当前</span>〔读数模板〕`;
+  syncDock();
+}
+
+/* ===== 3. dock 构建 + 全页双向同步 ===== */
+const dockWxBox = document.getElementById('dockWx');
+const dockDirBox = document.getElementById('dockDir');
+SYM_ORDER.forEach(k => {
+  const b = document.createElement('button');
+  b.className = 'wbtn'; b.dataset.k = k; b.title = SYMS[k].name; b.innerHTML = SYMS[k].svg;
+  b.addEventListener('click', () => { wx.type = k; apply(); });
+  dockWxBox.appendChild(b);
+});
+/* 维度2/3 按钮与滑杆同理；下方环节的同名控件也只改 wx 并调 apply() */
+function syncDock() {
+  document.querySelectorAll('#dockWx .wbtn').forEach(b => b.classList.toggle('on', b.dataset.k === wx.type));
+  /* 同步下方符号网格 / 气泡 / 滑杆 / 读数 … */
+}
+
+/* ===== 4. 出题引擎 ===== */
+const QUIZ = [
+  // { t:'题干', symA:'key', symB:null, opts:['A','B','C'], ans:0, exp:'讲解' }
+];
+
+/* ===== 5. 导航高亮 ===== */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) document.querySelectorAll('.nav a')
+    .forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
+}), { rootMargin: '-40% 0px -55% 0px' });
+document.querySelectorAll('section[id]').forEach(s => io.observe(s));
+
+apply();
+</script>
+</body>
+</html>

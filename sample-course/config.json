@@ -1,0 +1,347 @@
+{
+  "course_id": "org-learning-demo",
+  "title": "组织学习理论",
+  "subtitle": "由 scripts/course_textbook.py 从三件套投影（生成示范）",
+  "edition": "海底数字教材",
+  "description": "示范：四层——个体学习 / 团队学习 / 组织知识 / 系统思考；验证三件套→book.js 的生成、目标—活动—评价对齐与 io.order/io.fill/io.pair 交互。",
+  "subject": "管理学 / 组织学习",
+  "audience": "本科·研究生 / 管理者",
+  "standard": "《普通高等学校本科专业类教学质量国家标准·管理学》相关条目",
+  "publisher": "示范占位",
+  "book_version": "0.2.0",
+  "updated": "2026-12-04",
+  "license": "正文自研，图片为基座内置示例资源",
+  "review_status": "初审",
+  "levels": [
+    {
+      "id": "individual",
+      "name": "个体学习",
+      "en": "Individual Learning",
+      "desc": "单环/双环与使用理论"
+    },
+    {
+      "id": "group",
+      "name": "团队学习",
+      "en": "Team Learning",
+      "desc": "深度汇谈与心理安全"
+    },
+    {
+      "id": "leadership",
+      "name": "组织知识",
+      "en": "Organizational Knowledge",
+      "desc": "SECI 知识转化"
+    },
+    {
+      "id": "organization",
+      "name": "系统思考",
+      "en": "Systems Thinking",
+      "desc": "五项修炼与杠杆点"
+    }
+  ],
+  "chapters": [
+    {
+      "num": 1,
+      "id": "ch1",
+      "title": "单环与双环学习",
+      "level": "individual",
+      "image": "${CODEBUDDY_PLUGIN_ROOT}/shell/assets/img/coral.jpg",
+      "keywords": [
+        "单环学习",
+        "双环学习",
+        "使用理论"
+      ],
+      "intro": "犯错后，你是只调整动作，还是连背后的假设一起质疑？Argyris 把前者叫单环、后者叫双环。",
+      "summary": "双环学习改变治理变量与心智模式，是组织真正适应复杂环境的关键。",
+      "goals": [
+        {
+          "text": "能区分单环学习与双环学习",
+          "bloom": "理解"
+        },
+        {
+          "text": "能识别信奉理论与使用理论之间的落差",
+          "bloom": "应用"
+        }
+      ],
+      "sections": [
+        {
+          "num": 1,
+          "title": "单环 vs 双环",
+          "lead": "单环在既定规范内纠错，双环则质疑规范本身。",
+          "goal_index": [
+            1
+          ],
+          "kp_ids": [
+            "KP-1.1-single",
+            "KP-1.2-double"
+          ]
+        },
+        {
+          "num": 2,
+          "title": "信奉理论与使用理论",
+          "lead": "我们说的和做的，往往由两套理论驱动。",
+          "goal_index": [
+            2
+          ],
+          "kp_ids": [
+            "KP-1.3-espoused"
+          ]
+        }
+      ]
+    },
+    {
+      "num": 2,
+      "id": "ch2",
+      "title": "团队学习：对话与心理安全",
+      "level": "group",
+      "image": "${CODEBUDDY_PLUGIN_ROOT}/shell/assets/img/school.jpg",
+      "keywords": [
+        "深度汇谈",
+        "讨论",
+        "心理安全",
+        "习惯性防卫"
+      ],
+      "intro": "团队能否学习，取决于成员敢不敢暴露“我不知道”。",
+      "summary": "对话悬置假设共同探索，讨论各自摆观点推决策；心理安全是团队学习的前提。",
+      "goals": [
+        {
+          "text": "能说明心理安全如何促进团队学习",
+          "bloom": "分析"
+        },
+        {
+          "text": "能区分对话（dialogue）与讨论（discussion）",
+          "bloom": "理解"
+        }
+      ],
+      "sections": [
+        {
+          "num": 1,
+          "title": "对话与讨论",
+          "lead": "dialogue 把假设“挂起来”共同看，discussion 像打球来回抛观点。",
+          "goal_index": [
+            2
+          ],
+          "kp_ids": [
+            "KP-2.1-dialogue"
+          ]
+        },
+        {
+          "num": 2,
+          "title": "心理安全与习惯性防卫",
+          "lead": "怕被羞辱，就没人敢说真话。",
+          "goal_index": [
+            1
+          ],
+          "kp_ids": [
+            "KP-2.2-safety",
+            "KP-2.3-defense"
+          ]
+        }
+      ]
+    },
+    {
+      "num": 3,
+      "id": "ch3",
+      "title": "组织知识：SECI 转化",
+      "level": "leadership",
+      "image": "${CODEBUDDY_PLUGIN_ROOT}/shell/assets/img/whale.jpg",
+      "keywords": [
+        "隐性知识",
+        "显性知识",
+        "SECI"
+      ],
+      "intro": "野中郁次郎说：组织创造知识，靠的是隐性知识与显性知识的循环转化。",
+      "summary": "社会化—外化—组合—内化四模式螺旋上升，把个人洞察变成组织资产。",
+      "goals": [
+        {
+          "text": "能复述 SECI 四种知识转化模式及其顺序",
+          "bloom": "记忆"
+        },
+        {
+          "text": "能用“外化”举例说明隐性知识如何显性化",
+          "bloom": "应用"
+        }
+      ],
+      "sections": [
+        {
+          "num": 1,
+          "title": "SECI 四模式",
+          "lead": "社会化→外化→组合→内化，知识在螺旋中放大。",
+          "goal_index": [
+            1
+          ],
+          "kp_ids": [
+            "KP-3.1-socialization",
+            "KP-3.2-externalization",
+            "KP-3.3-combination",
+            "KP-3.4-internalization"
+          ]
+        },
+        {
+          "num": 2,
+          "title": "从洞察到资产",
+          "lead": "把老师傅的手感写成手册，就是外化。",
+          "goal_index": [
+            2
+          ],
+          "kp_ids": [
+            "KP-3.2-externalization"
+          ]
+        }
+      ]
+    },
+    {
+      "num": 4,
+      "id": "ch4",
+      "title": "系统思考与杠杆点",
+      "level": "organization",
+      "image": "${CODEBUDDY_PLUGIN_ROOT}/shell/assets/img/dolphin.jpg",
+      "keywords": [
+        "系统思考",
+        "杠杆点",
+        "五项修炼"
+      ],
+      "intro": "见树又见林：问题的解，常常就在问题本身里。",
+      "summary": "系统思考是整合其余四项修炼的第五项；找到杠杆点，小而准的干预引发持续改善。",
+      "goals": [
+        {
+          "text": "能说明系统思考为何被称为第五项修炼",
+          "bloom": "理解"
+        },
+        {
+          "text": "能用杠杆点概念设计一项干预",
+          "bloom": "创造"
+        }
+      ],
+      "sections": [
+        {
+          "num": 1,
+          "title": "五项修炼与系统思考",
+          "lead": "系统思考让愿景、心智模式、团队学习、自我超越连成整体。",
+          "goal_index": [
+            1
+          ],
+          "kp_ids": [
+            "KP-4.1-systems"
+          ]
+        },
+        {
+          "num": 2,
+          "title": "杠杆点",
+          "lead": "结构决定行为，找对位置事半功倍。",
+          "goal_index": [
+            2
+          ],
+          "kp_ids": [
+            "KP-4.2-leverage"
+          ]
+        }
+      ]
+    }
+  ],
+  "author": "示例课程组",
+  "assessment": {
+    "pass_line": 60,
+    "templates": [
+      {
+        "id": "rubric-demo",
+        "kind": "rubric",
+        "name": "过程性考核量规（示例）",
+        "source": "",
+        "dims": [
+          {
+            "key": "d1",
+            "name": "实践报告",
+            "weight": 40,
+            "evaluator": "教师",
+            "criterion": "过程记录可回溯、结论有证据"
+          },
+          {
+            "key": "d2",
+            "name": "课堂参与",
+            "weight": 30,
+            "evaluator": "教师",
+            "criterion": "讨论贡献与提问质量"
+          },
+          {
+            "key": "d3",
+            "name": "小组作业",
+            "weight": 30,
+            "evaluator": "教师+同伴",
+            "criterion": "协作分工与成果质量"
+          }
+        ],
+        "scoring": null,
+        "veto": []
+      },
+      {
+        "id": "scale7-demo",
+        "kind": "scale7",
+        "name": "七维评分量规（示例）",
+        "dims": [
+          {
+            "key": "D1",
+            "name": "任务完成度",
+            "weight": 20,
+            "evaluator": "AI初筛+教师",
+            "criterion": "核心功能可用、流程完整、有落地产物"
+          },
+          {
+            "key": "D2",
+            "name": "指令遵从",
+            "weight": 15,
+            "evaluator": "AI初筛+教师",
+            "criterion": "按题目要求完成，无跑题漏项"
+          },
+          {
+            "key": "D3",
+            "name": "事实辨别",
+            "weight": 10,
+            "evaluator": "AI初筛+教师",
+            "criterion": "引用事实可溯源，无明显编造"
+          },
+          {
+            "key": "D4",
+            "name": "规则遵从",
+            "weight": 15,
+            "evaluator": "AI初筛+教师",
+            "criterion": "遵守格式、引用与提交规范"
+          },
+          {
+            "key": "D5",
+            "name": "知识库质量",
+            "weight": 15,
+            "evaluator": "AI初筛+教师",
+            "criterion": "知识点准确、结构清晰、可复用"
+          },
+          {
+            "key": "D6",
+            "name": "实用性",
+            "weight": 15,
+            "evaluator": "AI初筛+教师",
+            "criterion": "对真实教学/工作场景可用"
+          },
+          {
+            "key": "D7",
+            "name": "创新",
+            "weight": 10,
+            "evaluator": "教师",
+            "criterion": "有独到见解或改进方案"
+          }
+        ],
+        "scoring": {
+          "per_dim_max": 10,
+          "pass_line": 7,
+          "formula": "sum(score*weight)/10"
+        },
+        "veto": [
+          {
+            "key": "hallucination",
+            "name": "幻觉/编造",
+            "action": "reject",
+            "note": "一票否决，退回返工"
+          }
+        ]
+      }
+    ]
+  }
+}

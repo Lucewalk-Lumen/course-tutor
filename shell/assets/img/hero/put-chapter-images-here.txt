@@ -1,0 +1,2 @@
+Optional chapter hero images. Name them ch01.jpg, ch02.jpg ... and set "image":"assets/img/hero/chNN.jpg" on each chapter in data/book.js.
+If absent, the reader falls back to a gradient banner.

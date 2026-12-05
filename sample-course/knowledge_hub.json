@@ -1,0 +1,35 @@
+{
+  "kp": {
+    "KP-1.1-single": { "term": "单环学习", "def": "在既定目标与规范内检测并纠正偏差，不质疑规范本身（像恒温器调温）。", "tags": ["理解", "Argyris"] },
+    "KP-1.2-double": {
+      "term": "双环学习", "def": "进一步质疑并修正背后的治理变量、假设与心智模式。", "tags": ["理解", "Argyris"],
+      "case": {
+        "title": "急诊科的复盘",
+        "text": "医院为缩短平均住院日设了指标。某科室为达标提前让重症患者出院，事故风险反升。管理者若只调“出院流程”（单环），治标不治本；真正要问的是“为什么把出院率当核心指标”这一底层假设（双环）。",
+        "decision": ["只优化流程 vs 追问指标假设"],
+        "theory": [["提前出院达标", "单环纠错"], ["质疑住院日指标本身", "双环改变治理变量"]],
+        "discuss": ["你们组织的哪个 KPI 可能诱发单环式应付？"]
+      }
+    },
+    "KP-1.3-espoused": { "term": "使用理论 / 信奉理论", "def": "信奉理论是我们宣称遵循的；使用理论是行动时实际遵循的，两者常背离。", "tags": ["应用"] },
+    "KP-2.1-dialogue": { "term": "深度汇谈（dialogue）", "def": "成员把假设“悬挂”起来、作为共同对象来观察，以产生共享理解；区别于各自辩护的讨论（discussion）。", "tags": ["理解", "Senge"] },
+    "KP-2.2-safety": { "term": "心理安全", "def": "团队成员敢于提问、承认错误、提出异议而不担心被羞辱或惩罚的共享信念。", "tags": ["分析", "Edmondson"] },
+    "KP-2.3-defense": { "term": "习惯性防卫", "def": "为避免尴尬或威胁而自我保护、并使防卫本身不可被讨论的行为模式。", "tags": ["理解"] },
+    "KP-3.1-socialization": { "term": "社会化（Socialization）", "def": "隐性→隐性：通过共同经历、师徒观察传递经验。", "tags": ["记忆", "Nonaka"] },
+    "KP-3.2-externalization": { "term": "外化（Externalization）", "def": "隐性→显性：把难以言说的经验转化为概念、隐喻或模型。", "tags": ["应用", "Nonaka"] },
+    "KP-3.3-combination": { "term": "组合（Combination）", "def": "显性→显性：把零散显性知识系统化、重组为新体系。", "tags": ["记忆", "Nonaka"] },
+    "KP-3.4-internalization": { "term": "内化（Internalization）", "def": "显性→隐性：通过实践把体系化知识化为个人技能与心智。", "tags": ["记忆", "Nonaka"] },
+    "KP-4.1-systems": { "term": "系统思考", "def": "看见整体而非局部、看见变化模式而非静态快照，是整合其他修炼的第五项。", "tags": ["理解", "Senge"] },
+    "KP-4.2-leverage": { "term": "杠杆点", "def": "系统中一处微小的结构改变即可引发持续、显著改善的高位势点。", "tags": ["创造", "Meadows"] }
+  },
+  "edges": [
+    ["KP-1.1-single", "KP-1.2-double", "递进"],
+    ["KP-1.3-espoused", "KP-1.2-double", "支撑"],
+    ["KP-2.2-safety", "KP-2.1-dialogue", "促进"],
+    ["KP-2.3-defense", "KP-2.2-safety", "削弱"],
+    ["KP-3.1-socialization", "KP-3.2-externalization", "SECI序列"],
+    ["KP-3.2-externalization", "KP-3.3-combination", "SECI序列"],
+    ["KP-3.3-combination", "KP-3.4-internalization", "SECI序列"],
+    ["KP-4.1-systems", "KP-4.2-leverage", "统摄"]
+  ]
+}

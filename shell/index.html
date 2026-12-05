@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="数字教材阅读壳——潜入知识的海洋，书名与课程信息随 data/book.js 动态更新">
+  <title>数字教材</title>
+<link rel="stylesheet" href="css/main.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+</head>
+<body>
+<a class="skip-link" href="#view-reader">跳到正文</a>
+
+<!-- 背景层: 海洋粒子 -->
+<canvas id="ocean-canvas"></canvas>
+
+<div id="app">
+
+  <!-- ================= 顶栏 ================= -->
+  <header class="topbar">
+    <div class="brand" id="brand">
+      <div class="brand-mark">🌊</div>
+      <div>
+        <div class="brand-name" id="brand-name">数字教材</div>
+        <div class="brand-sub">DIGITAL TEXTBOOK</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="searchbox">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search-input" type="search" placeholder="潜搜全书：正文 / 术语 / 案例…  ( / 快速聚焦)" autocomplete="off">
+      </div>
+      <button class="btn" id="btn-shelf">📚 书屋</button>
+      <button class="btn" id="btn-cases">📁 案例库</button>
+      <button class="btn" id="btn-glossary">📖 术语表</button>
+      <button class="btn" id="btn-graph">🕸️ 知识星图</button>
+    </div>
+  </header>
+
+  <!-- ================= 视图: 书屋 ================= -->
+  <main class="view active" id="view-shelf">
+    <section class="hero">
+      <h1 class="hero-title" id="hero-title">数字教材</h1>
+      <p class="hero-tag">潜 入 知 识 的 海 洋</p>
+      <div class="hero-meta">
+        <span class="m"><b id="stat-chapters">12</b>章藏书</span>
+        <span class="m"><b id="stat-sections">—</b>个小节</span>
+        <span class="m"><b id="stat-chars">—</b>字正文</span>
+        <span class="m"><b>4</b>层海域</span>
+      </div>
+      <div class="hero-dive">
+        <span>向 下 潜 入</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14m0 0 6-6m-6 6-6-6"/></svg>
+      </div>
+    </section>
+
+    <!-- A4 学情面板：改为右侧缘可伸缩抽屉（见 body 末尾 #dash-section + #dash-fab） -->
+    <input type="file" id="dd-file" accept="application/json,.json" style="display:none">
+
+    <nav class="shelf-filters" id="shelf-filters"></nav>
+    <div class="shelf-wrap" id="shelf-wrap"></div>
+
+    <footer class="footer">
+      <div>数字教材 · 海底主题阅读壳（书名随课程数据自动更新）</div>
+      <div>章节、术语与海域框架均由课程数据（data/book.js）驱动</div>
+    </footer>
+  </main>
+  <!-- ================= 视图: 书籍详情 ================= -->
+  <main class="view" id="view-detail">
+    <div class="detail-wrap">
+      <span class="crumb" id="detail-back">← 返回书屋</span>
+      <div class="detail-hero">
+        <div class="detail-book" id="detail-book"></div>
+        <div class="detail-info" id="detail-info"></div>
+      </div>
+      <div class="toc-card">
+        <h3>目 录 · 本章航线</h3>
+        <div class="toc-list" id="detail-toc"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= 视图: 阅读 ================= -->
+  <main class="view" id="view-reader">
+    <div class="reader">
+      <aside class="reader-side" id="reader-side">
+        <div class="side-title" id="reader-side-title"></div>
+        <div class="ch-switch">
+          <label for="chapter-switch">切换章节</label>
+          <select id="chapter-switch" class="rs-select"></select>
+        </div>
+        <div class="side-tabs">
+          <span class="side-tab active" data-tab="toc">目录</span>
+          <span class="side-tab" data-tab="bookmarks">书签</span>
+          <span class="side-tab" data-tab="notes">笔记</span>
+          <span class="side-tab" data-tab="marks">高光</span>
+        </div>
+        <div class="side-panel" id="panel-toc">
+          <div class="side-nav" id="reader-toc"></div>
+        </div>
+        <div class="side-panel hidden" id="panel-bookmarks"></div>
+        <div class="side-panel hidden" id="panel-notes"></div>
+        <div class="side-panel hidden" id="panel-marks"></div>
+      </aside>
+
+      <div class="reader-main">
+        <div class="reader-toolbar">
+          <span class="sec-nav" id="sec-nav">
+            <button class="sec-step" id="sec-prev" title="上一节">‹</button>
+            <span class="sec-count" id="sec-count">—</span>
+            <button class="sec-step" id="sec-next" title="下一节">›</button>
+          </span>
+          <span class="spacer"></span>
+          <div class="tt-pop" id="pop-audio">
+            <button type="button" class="tool-chip" id="btn-audio" aria-expanded="false"><span class="tci">🔊</span> 朗读 ▾</button>
+            <div class="tt-menu">
+              <button type="button" class="tt-item" id="rtts-intro"><span class="tci">🔊</span> 朗读本章导入</button>
+              <button type="button" class="tt-item" id="rtts-full"><span class="tci">🔊</span> 朗读本章全文</button>
+              <button type="button" class="tt-item" id="rtts-stop"><span class="tci">⏹</span> 停止朗读</button>
+            </div>
+          </div>
+          <button class="tool-chip" id="btn-bookmark" title="为本节加书签"><span class="tci">🔖</span> 书签</button>
+          <button class="tool-chip" id="btn-note" title="为本节记笔记"><span class="tci">📝</span> 笔记</button>
+          <button class="tool-chip" id="btn-font" title="阅读设置"><span class="tci">⚙️</span> 阅读</button>
+          <button class="tool-chip" id="btn-check" title="教材自检报告（对齐/覆盖/合规清单）"><span class="tci"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v6L4 19a2 2 0 0 0 1.8 3h12.4A2 2 0 0 0 20 19L14 8V2"/><path d="M8 2h8"/><path d="M7 15h10"/></svg></span> 自检报告</button>
+          <div class="tt-pop" id="pop-more">
+            <button type="button" class="tool-chip" id="btn-more" aria-expanded="false"><span class="tci">⋯</span> 更多 ▾</button>
+            <div class="tt-menu">
+              <button type="button" class="tt-item only-mobile" id="btn-toc-toggle"><span class="tci">☰</span> 目录面板</button>
+              <button type="button" class="tt-item" id="btn-ch-back"><span class="tci">◂</span> 本章详情</button>
+              <button type="button" class="tt-item" id="btn-graph-jump"><span class="tci">🕸️</span> 图谱定位</button>
+              <button type="button" class="tt-item" id="btn-io-export"><span class="tci"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0 4 4m-4-4L8 7"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span> 导出学情回流 JSON</button>
+              <button type="button" class="tt-item" id="btn-export"><span class="tci">📤</span> 导出学习记录</button>
+              <button type="button" class="tt-item" id="btn-fullscreen"><span class="tci">⛶</span> 专注模式</button>
+            </div>
+          </div>
+          <span class="progress-pill" title="本章阅读进度">
+            <span class="progress-label">本章</span>
+            <span class="progress-track"><span class="progress-fill" id="progress-fill"></span></span>
+            <span id="progress-pct">0%</span>
+          </span>
+        </div>
+
+        <!-- 阅读设置面板 -->
+        <div class="rs-panel" id="rs-panel">
+          <div class="rs-head">阅读设置<span class="rs-note" id="rs-note">已自动保存</span></div>
+          <div class="rs-row">
+            <label for="rs-fs">字号</label>
+            <input type="range" id="rs-fs" min="15" max="24" step="0.5" value="17.5">
+            <output id="rs-fs-val">17.5px</output>
+          </div>
+          <div class="rs-row">
+            <label for="rs-lh">行距</label>
+            <input type="range" id="rs-lh" min="1.6" max="2.5" step="0.05" value="2.05">
+            <output id="rs-lh-val">2.05</output>
+          </div>
+          <div class="rs-row">
+            <label>字体</label>
+            <div class="rs-seg" id="rs-font">
+              <button type="button" data-v="serif">宋</button>
+              <button type="button" data-v="sans">黑</button>
+              <button type="button" data-v="kai">楷</button>
+            </div>
+          </div>
+          <div class="rs-row">
+            <label>主题</label>
+            <div class="rs-seg" id="rs-theme">
+              <button type="button" data-v="paper">纸</button>
+              <button type="button" data-v="dusk">暮</button>
+              <button type="button" data-v="night">夜</button>
+              <button type="button" data-v="mint">薄荷</button>
+              <button type="button" data-v="forest">森林</button>
+            </div>
+          </div>
+          <div class="rs-row">
+            <label for="rs-voice">语音</label>
+            <select id="rs-voice" class="rs-select">
+              <option value="">自动（推荐自然音色）</option>
+            </select>
+          </div>
+          <div class="rs-note-inline" id="rs-note-inline">可选音色 / 方言取决于本机已安装的系统语音包；未列出即表示该语音未安装。</div>
+          <button type="button" class="rs-reset" id="rs-reset">恢复默认</button>
+        </div>
+
+        <article class="paper" id="paper">
+          <div id="paper-body"></div>
+        </article>
+        <nav class="reader-pagenav" id="reader-pagenav"></nav>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= 视图: 知识星图 ================= -->
+  <main class="view" id="view-graph">
+    <div class="graph-wrap">
+      <div class="view-head">
+        <h2 class="view-title">知识星图</h2>
+      </div>
+      <div class="graph-stage">
+        <svg id="graph-svg" role="img" aria-label="知识星图"></svg>
+        <div class="graph-legend" id="graph-legend"></div>
+        <div class="graph-tip" id="graph-tip"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= 视图: 案例库 ================= -->
+  <main class="view" id="view-cases">
+    <div class="cs-wrap">
+      <div class="cs-head">
+        <div class="view-head">
+          <h2 class="view-title">案例库</h2>
+          <p class="view-sub"><b id="cs-total">0</b> 个案例，按四层海域归类，点开即可阅读原始 PDF</p>
+        </div>
+        <div class="cs-filters" id="cs-filters"></div>
+        <input type="search" id="cs-search" placeholder="搜索案例标题…" autocomplete="off">
+      </div>
+      <div class="cs-body" id="cs-body"></div>
+      <p class="cs-note" id="cs-note"></p>
+    </div>
+  </main>
+
+  <!-- ================= 视图: 术语表 ================= -->
+  <main class="view" id="view-glossary">
+    <div class="gl-wrap">
+      <div class="gl-head">
+        <div class="view-head">
+          <h2 class="view-title">术语表</h2>
+          <p class="view-sub"><b id="gl-total">60</b> 个关键概念，按四层海域归类，可搜索并定位到知识星图</p>
+        </div>
+        <div class="gl-filters" id="gl-filters"></div>
+        <input type="search" id="gl-search" placeholder="搜索术语或定义…" autocomplete="off">
+      </div>
+      <div class="gl-body" id="gl-body"></div>
+    </div>
+  </main>
+
+
+</div><!-- /app -->
+
+  <button id="sel-hl" data-c="yellow" title="重点">🟡 重点</button>
+  <button id="sel-hl-g" data-c="green" title="疑问">🟢 疑问</button>
+  <button id="sel-hl-b" data-c="blue" title="待复习">🔵 待复习</button>
+  <button id="sel-note">📝 记笔记</button>
+</div>
+
+<div class="note-editor" id="note-editor">
+  <div class="ne-quote" id="note-quote"></div>
+  <textarea id="note-text" placeholder="记下此刻的思考……"></textarea>
+  <div class="ne-actions">
+    <button class="btn ghost" id="note-cancel">取消</button>
+    <button class="btn primary" id="note-save">保存笔记</button>
+  </div>
+</div>
+
+<!-- ================= 快捷操作坞已移除：翻章由工具条 ‹ ›、底部章导航卡片、键盘 ← →、触屏横滑承担 ================= -->
+
+<!-- B1: Leitner 复习闪卡弹层 -->
+<div class="review-overlay" id="review-overlay">
+  <div class="review-panel">
+    <div class="rv-close" id="rv-close">✕</div>
+    <div class="rv-title">🔄 间隔重复复习</div>
+    <div id="review-card"></div>
+  </div>
+</div>
+
+<div class="search-results" id="search-results"></div>
+<div class="toast" id="toast"></div>
+
+<!-- 学情面板：右侧缘可伸缩抽屉 + 贴边标签 -->
+<button type="button" class="dash-fab" id="dash-fab" title="展开学情面板">学情</button>
+<aside class="dash-drawer" id="dash-section" aria-label="学情面板"></aside>
+
+<!-- 数据与脚本（theme.js 必须在 ocean/creatures/kgraph 之前：window.SEA 先就绪；interactive.js 在 app.js 之前） -->
+<script src="data/book.js"></script>
+<script src="data/cases.js"></script>
+<script src="data/answers.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/ocean.js"></script>
+<script src="js/creatures.js"></script>
+<script src="js/sealife.js"></script>
+<script src="js/kgraph.js"></script>
+<script src="js/interactive.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

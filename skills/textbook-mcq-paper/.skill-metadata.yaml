@@ -1,0 +1,47 @@
+examples:
+  - id: mimic-paper-new-scope
+    title:
+      zh: 仿格式换新范围出题
+      en: Mimic Format, New Scope
+    description:
+      zh: 沿用参考练习docx的排版题型，就教材另一知识范围命制选择题试卷
+      en: Reuse the reference docx layout to author an MCQ paper for another textbook scope
+    prompt:
+      zh: |-
+        仿照练习（文件2）的格式和题型，根据教材（文件1）的内容，出题范围是“{{知识范围，如：社会主义制度在中国的确立}}”，充分联网搜索近年相关高考真题和考试要求，形成一份题型题号排版一致的试题，并告诉我出题依据方案和题目来源。
+
+        教材PDF：{{教材PDF路径}}
+        参考练习docx：{{参考练习docx路径}}
+      en: |-
+        Mimic the format and question types of the reference exercise (file 2) and, based on the textbook (file 1), author a consistent paper for the scope "{{knowledge scope}}". Search recent gaokao questions and requirements online, and tell me the design rationale and question sources.
+
+        Textbook PDF: {{textbook pdf path}}
+        Reference docx: {{reference docx path}}
+  - id: extract-textbook-section
+    title:
+      zh: 提取教材某框原文
+      en: Extract Textbook Section
+    description:
+      zh: 无 poppler 时用 pdfx.pl 提取教材PDF指定页的中文正文
+      en: Use pdfx.pl to extract Chinese body text of given PDF pages without poppler
+    prompt:
+      zh: |-
+        请用技能里的 pdfx.pl 提取这份教材PDF第 {{起始页}} 到 {{结束页}} 页的正文，先读目录帮我定位“{{框/课名}}”对应的页码。
+
+        教材PDF：{{教材PDF路径}}
+      en: |-
+        Use the skill's pdfx.pl to extract body text of pages {{from}} to {{to}} of this textbook PDF; first read the table of contents to locate the pages for "{{section name}}".
+
+        Textbook PDF: {{textbook pdf path}}
+  - id: regenerate-from-content
+    title:
+      zh: 用content.txt直接出卷
+      en: Build Paper from content.txt
+    description:
+      zh: 已备好题目内容文件时，直接调用 make_paper.pl 生成并自检docx
+      en: When questions are ready in a content file, run make_paper.pl to generate and self-check the docx
+    prompt:
+      zh: |-
+        题目我已写进 {{content.txt路径}}，请用 make_paper.pl 以 {{参考练习docx路径}} 为模板生成 {{输出docx路径}}，并做完整性自检。
+      en: |-
+        My questions are in {{content.txt path}}; use make_paper.pl with {{reference docx path}} as template to generate {{output docx path}} and run the integrity self-check.
