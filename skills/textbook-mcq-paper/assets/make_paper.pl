@@ -8,7 +8,7 @@
 #   - 固定 16 道单项选择题 + 固定版式：不再“仿照参考练习的题目/题量”，--template 仅提供样式与页面设置。
 #   - 答题卡：单栏；题号行高度不变，其下“填答案”空行高度 --ansh 默认 720（约 2 倍行高，即 v2 的 2/3）。
 #   - 答题卡下方紧接着题目（continuous 分节，不另起一页）；答题卡 + 题目整体控制在 2 页内，超则用更小 --sz。
-#   - 姓名/班级/日期那一行高度为普通行的 2 倍（line=480）。
+#   - 姓名/班级/日期行：line=720、lineRule=atLeast（约 36 磅），预留书写空间。
 #   - 题目区：两栏；组合选择题题肢①②③④各占一行且顶格（不缩进）；选项按字数自动 pair(制表位等距)/line。
 #   - 参考答案与解析：单栏，另起一页（不限页数）。
 #   - 带图题：image= 指向本地 PNG/JPG 时尝试真正内嵌（自占一行）；失败自动降级为占位框+图注+链接。
@@ -116,7 +116,7 @@ my $N = scalar @Q;
 my $BOXN = ($N > $NTARGET) ? $N : $NTARGET;   # 答题卡固定覆盖到 16（content 更多时取更多）
 $NAMELINE //= '姓名：____________　　　　班级：____________　　　　日期：____________';   # 字段间四个全角空格（间距为默认两倍）
 die "no questions parsed from content\n" unless $N;
-warn sprintf("NOTE: 版式固定为题量 %d，但 content 实际解析到 %d 题——请核对 content.txt（答题卡按 %d 生成）。\n", $NTARGET, $N, $BOXN) if $N != $NTARGET;
+die sprintf("HARD STOP: 版式固定为题量 %d，但 content 实际解析到 %d 题——请修正 content.txt 后重跑（答题卡按 %d 生成）。\n", $NTARGET, $N, $BOXN) if $N != $NTARGET;
 
 # ---------- helpers ----------
 sub esc { my $s=shift; $s='' unless defined $s; $s=~s/&/&amp;/g; $s=~s/</&lt;/g; $s=~s/>/&gt;/g; return $s; }

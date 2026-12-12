@@ -7,9 +7,10 @@
   p→段落 / `### `→h / `- `→li / 结构化数据以 fenced JSON 整体导出 的规则解析回 book →
   往返 diff 比对（结构化块保真为必要增强；p/h/li 三型映射吸收自盘面版 parse_book.py:104-117）。
 
-吸收来源注明：往返 diff 算法 = 盘面版 tools/book_to_md.py:163-198（diff_book 逐字段
-比对，忽略派生字段 chars/totalChars）；自检思想 = qwen tools/check.py:1-14；
-目标-评价对齐与重生成复用本包 course_textbook.py（import 复用，不复制逻辑）。
+吸收来源注明（仅作算法来源说明，非包内路径、非运行时依赖）：往返 diff 算法 = 盘面版
+tools/book_to_md.py:163-198（diff_book 逐字段比对，忽略派生字段 chars/totalChars）；
+自检思想 = qwen tools/check.py:1-14；目标-评价对齐与重生成复用本包 course_textbook.py
+（import 复用，不复制逻辑）。
 
 CLI：
   python3 scripts/book_check.py --course <三件套目录> [--book <book.js路径>] [--roundtrip] [--strict]
@@ -67,8 +68,11 @@ def regenerate(course_dir, warns, notes):
     """重新走生成器全流程（与 course_textbook.main() 同一道工序），返回 (book, errs)。"""
     cfg = ct._read_json(os.path.join(course_dir, "config.json"))
     hub = ct._read_json(os.path.join(course_dir, "knowledge_hub.json"))
-    testset = ct._extract_json_blocks(os.path.join(course_dir, "socratic_testset.md"))
-    quiz = ct._extract_json_blocks(os.path.join(course_dir, "quiz_bank.md"))
+    try:
+        testset = ct._extract_json_blocks(os.path.join(course_dir, "socratic_testset.md"))
+        quiz = ct._extract_json_blocks(os.path.join(course_dir, "quiz_bank.md"))
+    except (OSError, ValueError) as ex:
+        raise ValueError("题集 JSON 解析失败，请先修复输入：%s" % ex) from ex
     book, edges = ct.build_book(cfg, hub, testset, quiz, warns, course_dir=course_dir, notes=notes)
     w2, errs = ct.align_and_qa(book, edges)
     warns.extend(w2)
@@ -319,9 +323,16 @@ def main():
         print("（若为交付态骨架文件，请先运行 scripts/course_textbook.py 生成真实 book.js 再校验）")
         sys.exit(1)
 
-    regen, gerrs = regenerate(course_dir, warns, notes)
+    try:
+        regen, gerrs = regenerate(course_dir, warns, notes)
+        hub_kp = _hub_kp(course_dir)
+    except SystemExit:
+        raise
+    except (OSError, ValueError, TypeError, AttributeError) as ex:
+        print("[错误] 重新生成或读取 knowledge_hub.json 失败：%s" % ex)
+        sys.exit(1)
     errs.extend(gerrs)
-    check_direction_a(book, regen, _hub_kp(course_dir), course_dir, warns, errs, notes)
+    check_direction_a(book, regen, hub_kp, course_dir, warns, errs, notes)
     if args.roundtrip:
         check_roundtrip(book, errs)
 
@@ -345,11 +356,13 @@ def main():
     sys.exit(0)
 
 def _hub_kp(course_dir):
-    try:
-        hub = ct._read_json(os.path.join(course_dir, "knowledge_hub.json"))
-        return hub.get("kp", {}) or {}
-    except Exception:
-        return {}
+    hub = ct._read_json(os.path.join(course_dir, "knowledge_hub.json"))
+    if not isinstance(hub, dict):
+        raise ValueError("knowledge_hub.json 顶层必须是对象")
+    kp = hub.get("kp", {})
+    if not isinstance(kp, dict):
+        raise ValueError("knowledge_hub.json 的 kp 必须是对象")
+    return kp
 
 if __name__ == "__main__":
     main()

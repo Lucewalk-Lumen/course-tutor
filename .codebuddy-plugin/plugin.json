@@ -32,7 +32,7 @@
   "avatar": "avatars/teacher.png",
   "categoryId": "15-Education",
   "defaultInitPrompt": {
-    "zh": "用我的课程资料创作一本可交互数字教材",
+    "zh": "用我的课程资料创作一本可交互数字教材。",
     "en": "Turn my course materials into an interactive digital textbook"
   },
   "plugin": "course-tutor",
@@ -52,15 +52,15 @@
   ],
   "quickPrompts": [
     {
-      "zh": "用我的课程资料创作一本可交互数字教材",
+      "zh": "用我的课程资料创作一本可交互数字教材。",
       "en": "Turn my course materials into an interactive digital textbook"
     },
     {
-      "zh": "给教材做一套自定义主题皮肤",
+      "zh": "给教材做一套自定义主题皮肤。",
       "en": "Create a custom theme for my digital textbook"
     },
     {
-      "zh": "为教材做一组即时判分的互动练习",
+      "zh": "为教材做一组即时判分的互动练习。",
       "en": "Build instant-scored interactive exercises for my textbook"
     }
   ],

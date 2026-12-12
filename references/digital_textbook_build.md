@@ -31,8 +31,7 @@
 ```
 改这套变量 + `body` 背景渐变，即可把整站 DOM 观感换掉（例：星空、苔原、暖沙）。
 
-**待补齐（要让"只改 UI"100% 成立）**：早期基座的动态视觉曾在 JS 里硬编码配色。
-**现状口径（v3.0.0 已落地）**：`js/theme.js` init 时读 `:root` 变量导出 `window.SEA`，`ocean.js`/`kgraph.js` 已改为读 `window.SEA`（缺省回退保旧值）；提供 🎨「➕ 自定义主题」**运行时创作 + `localStorage` 记忆 + 一键删除**（`window.Theme.registerTheme/deriveVars/openCreator`），并有 **皮肤包 JSON 导入/导出**（`exportSkinPack/importSkinPackText`，让用户互相分享自建主题）；另有 4 套**示例**皮肤 `?skin=star|tundra|sand|ink`（`main.css` `:root[data-skin]` 变量组）与默认海底。至此"改一处即可全站换肤（含动效）"成立，且**用户自主性优先**；`creatures.js` 物种插画按设计保留角色本色。
+**历史口径（v3.0.0 已落地，原「待补齐」项已完成）**：早期阅读器的动态视觉曾在 JS 里硬编码配色，现已改为读取主题变量。`js/theme.js` init 时读 `:root` 变量导出 `window.SEA`，`ocean.js`/`kgraph.js` 已改为读 `window.SEA`（缺省回退保旧值）；提供 🎨「➕ 自定义主题」**运行时创作 + `localStorage` 记忆 + 一键删除**（`window.Theme.registerTheme/deriveVars/openCreator`），并有 **皮肤包 JSON 导入/导出**（`exportSkinPack/importSkinPackText`，让用户互相分享自建主题）；另有 4 套**示例**皮肤 `?skin=star|tundra|sand|ink`（`main.css` `:root[data-skin]` 变量组）与默认海底。至此"改一处即可全站换肤（含动效）"成立，且**用户自主性优先**；`creatures.js` 物种插画按设计保留角色本色。
 
 ## 3. 从三件套到教材（生成流程）
 
@@ -65,7 +64,7 @@
 - 未满足 → 列缺口，不静默通过。
 
 ## 5. 教材质检（呼应数字教材规范）
-- 每个 io 块有 `answer/a`，答错有反馈 + 回链小节；
+- 每个 io 块有 `answer/a`，答错有反馈并可跳回对应小节；
 - book.js 全部知识点引用命中 config 的 `kp_id`（悬空=超纲，删或归位）；
 - 无障碍：媒体块有 `alt`、视频有字幕 `track`、对比度≥4.5:1、键盘可翻章（GB/T 37668 口径）；
 - AIGC 内容留 `aigc` 标识与审核人（《生成式内容标识办法》口径）；seq 全局连续。

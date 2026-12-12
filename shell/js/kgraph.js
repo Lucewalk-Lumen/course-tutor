@@ -12,13 +12,21 @@
 
   /* ---------- 主题取色（读 js/theme.js 导出的 window.SEA；缺省回退保旧值） ---------- */
   const SEA_FALLBACK = { accent: "#7de7f5", z: ["#3fc8e8", "#5b8cff", "#8a7fe0", "#e06ab0"] };
-  function seaAccent() { return (window.SEA && window.SEA.accent) || SEA_FALLBACK.accent; }
-  function seaZ(i) { const S = window.SEA; return (S && S["z" + i]) ? S["z" + i] : SEA_FALLBACK.z[i - 1]; }
+  function safeColor(value, fallback) {
+    if (window.CourseSafe) return window.CourseSafe.color(value, fallback);
+    return /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : fallback;
+  }
+  function seaAccent() { return safeColor(window.SEA && window.SEA.accent, SEA_FALLBACK.accent); }
+  function seaZ(i) {
+    const fallback = SEA_FALLBACK.z[i - 1] || SEA_FALLBACK.z[0];
+    return safeColor(window.SEA && window.SEA["z" + i], fallback);
+  }
   function hexToRgba(hex, a) {
-    const h = String(hex || "").replace("#", "");
-    const n = parseInt(h.length === 3 ? h.split("").map(c => c + c).join("") : h, 16);
-    if (isNaN(n)) return `rgba(125,231,245,${a})`;
-    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+    const h = String(hex || "");
+    if (!/^#[0-9a-f]{6}$/i.test(h)) return "rgba(125,231,245,.55)";
+    const n = parseInt(h.slice(1), 16);
+    const alpha = Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1;
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
   }
 
   /* ---------- 力模拟 (velocity-Verlet, 与 D3 力模型一致的直观实现) ---------- */
@@ -198,9 +206,10 @@
         const r0 = Math.min(W, H) * 0.5;
         const x = cx + Math.cos(ang) * r0, y = cy + Math.sin(ang) * r0;
         const cid = "ch" + ch.num;
+        const chColor = safeColor(ch.color, seaZ((li % 4) + 1));
         nodes.push({
           id: cid, type: "chapter", label: ch.title,
-          x, y, vx: 0, vy: 0, r: 24, color: ch.color, creature: levelCreature[lv.id],
+          x, y, vx: 0, vy: 0, r: 24, color: chColor, creature: levelCreature[lv.id],
           ch: ch.num, kws: ch.keywords,
           anchor: { x, y }, anchorK: 0.022,        // 软锚定到初始扇形位(收紧防出界)
           anchor0: { x, y },                        // 初始位(双击复位用)
@@ -215,7 +224,7 @@
           nodes.push({
             id: sid, type: "section", label: `${s.num} ${s.title}`,
             x: x + Math.cos(sa) * sr, y: y + Math.sin(sa) * sr,
-            vx: 0, vy: 0, r: 9, color: ch.color, creature: "bubble", ch: ch.num,
+            vx: 0, vy: 0, r: 9, color: chColor, creature: "bubble", ch: ch.num,
             anchor: { x, y }, anchorK: 0.02,
             anchor0: { x, y },
           });

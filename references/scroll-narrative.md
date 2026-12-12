@@ -1,8 +1,8 @@
 <!--
 ════════════════════════════════════════════════════════════
 吸收来源注释块（2026-12-05 吸收执行 · 裁决依据：11-吸收/吸收登记总表「最终裁决」C1）
-来源包：张听歌·设计专家 tingge-ui-designer v1.0.0（桌面/tingge-ui-designer-v1.0.0）
-原路径：桌面/tingge-ui-designer-v1.0.0/skills/design-explorer/references/scroll-narrative.md
+来源包：tingge-ui-designer v1.0.0（整理者提供）
+来源文件：skills/design-explorer/references/scroll-narrative.md（仅作来源标注，非包内路径、非运行时依赖）
 吸收日期：2026-12-05
 用途：教材壳滚动叙事准则——章节 hero/封面页滚动分镜、区块按内容出场、滑动驱动与滑动触发两种模式（方法论宿主中立、不绑技术栈）
 适用范围说明：本文为通用落地页滚动叙事方法论；用于教材壳时——

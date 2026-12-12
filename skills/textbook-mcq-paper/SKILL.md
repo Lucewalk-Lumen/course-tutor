@@ -25,12 +25,12 @@ name_zh: 教材选择题出题
 - **带图题**：`image=` 指向本地 PNG/JPG 时尝试**真正内嵌**（图片自占一行，排在题干/题肢后、选项前）；导入失败自动降级为“占位框 + 图注(`imagecap=`) + 来源链接(`imagelink=)”，方便手动插图。
 - **页宽/页边距/页脚**：从样式 docx 的原 `<w:sectPr>` 复用。
 
-## 运行环境（务必记住）
-- 沙箱**没有** python / node / poppler / libreoffice / zip CLI，**无法离线渲染 docx→页数/PDF**；版式靠结构自检 + 估算，最终以 Word 打开为准。
-- **有** git-bash 的 `perl`（`Compress::Zlib`、`IO::Compress::Zip`、`File::Find`、`File::Path`、`POSIX`）和 `unzip`。
-- `Read` 工具读 PDF 需 pdftoppm，本机没有会报错，**不要**用它读教材 PDF；用 `assets/pdfx.pl`。
-- 外部路径（桌面、skills 目录）先用 `mcp_workspace_request_directory`(access=read) 授权；未授权 bash 访问报 `Bad address`。
-- 删除受策略拦截：**任何 rm/rmdir 都不要用**；临时目录用唯一名(--work 带时间戳)，不删旧的。
+## 运行环境与依赖（先探测，不沿用旧机器假设）
+- 先确认当前环境是否有 `perl`、`unzip`，以及 `Compress::Zlib`、`IO::Compress::Zip`、`File::Find`、`File::Path`、`POSIX` 等模块。缺少解释器、命令或模块时，明确报告“未完成 docx 实跑”，不得只凭静态检查宣称已生成。
+- Python、Node、poppler、LibreOffice 的有无随运行环境变化，不要预设“一定没有”。无 poppler 时可用 `assets/pdfx.pl` 提取文字型 PDF；扫描版 PDF 仍需另行 OCR。
+- 无 Word/LibreOffice 等渲染器时，不能离线核实最终页数；只能做 XML 结构自检与版面估算，交付时注明“分页以 Word/WPS 打开为准”。
+- 只访问用户授权的教材、样式文件与输出目录；文件访问失败时先核对授权和路径，不臆测固定报错。
+- 不递归删除用户文件；临时工作目录使用唯一名（可用 `--work` 指定），需要清理时遵守当前环境的删除与回收站规则。
 
 ## 固定工作流（最少调用）
 1. 授权（各一次 access=read）：① 本技能所在目录（授权时用绝对路径指向技能安装位置）；② 教材/样式 docx 所在目录（如桌面）。之后用绝对路径调用脚本。
@@ -39,8 +39,11 @@ name_zh: 教材选择题出题
 4. 取教材原文：`perl assets/pdfx.pl "<教材pdf>" <from> <to>`，以原文命制题干与答案。内嵌方框/图注常无 ToUnicode→乱码忽略；**扫描图片版 PDF 提不出字**（需另配 OCR）。
 5. 联网校准：用联网搜索工具搜“<知识范围> 高考真题/易错点 <学科>”，取近年**卷别**写进命题说明、取**高频易错点**设计干扰项。
 6. 命制 `content.txt`：**16 道单选题**（含组合/排序题），答案字母 A/B/C/D 尽量各 4 个；规格见下。
-7. 生成：`perl assets/make_paper.pl --template <样式docx> --content content.txt --out outputs/<名>.docx [--cols 8] [--sz 21] [--ansh 720] [--pairmax 20] [--n 16] [--work <目录>]`。
-8. 交付：确认 `xml_wellformed=yes` 且 `answerbox=16`、无 `>2页` WARN 后用文件呈现工具交付，说明出题依据（教材页码+联网卷别）。**如反馈超2页或答题卡与题目之间空了页**：`--sz 18` 重跑。
+7. **题量硬门（必调、先检后交）**：`python3 assets/check_question_count.py content.txt --expect 16`。
+   exit 1 = 题块不足 / 超额 / 缺字段 → 按输出的文件与行号修正 `content.txt` 后重检；**exit 1 不得进入第 8 步，也不得交付**。
+   exit 0 才继续生成。该脚本是本门控的可执行判据，不以人工读数替代。
+8. 生成：`perl assets/make_paper.pl --template <样式docx> --content content.txt --out outputs/<名>.docx [--cols 8] [--sz 21] [--ansh 720] [--pairmax 20] [--n 16] [--work <目录>]`。题量不符时脚本以非零状态退出并打印 HARD STOP，不再只给 NOTE；环境无 Perl 时按「运行环境与依赖」降级，不得声称已生成 docx。
+9. 交付：脚本打印 `questions=16 / answerbox=16 / xml_wellformed=yes` 且无 `>2页` WARN 后，才用文件呈现工具交付，并说明出题依据（教材页码+联网卷别）。**如反馈超2页或答题卡与题目之间空了页**：`--sz 18` 重跑后重新核对三项读数。
 
 ## content.txt 规格（UTF-8；值不带“A．”前缀；固定16题）
 ```
@@ -71,6 +74,7 @@ exp=解析正文（逐项对/错，可含“易错点：…”）
 ```
 
 ## 脚本
+- `assets/check_question_count.py <content.txt> --expect 16`：题量硬门，数 `@Q` 块（排除 `@MING`）并校验题干、四个选项与答案字母；不足 / 超额 / 缺字段时打印文件与行号并以 exit 1 停止。
 - `assets/pdfx.pl <pdf> <from> <to>`：解压 FlateDecode + ToUnicode CMap(bfchar/bfrange) 按 Tf 解 Identity-H CID→Unicode，提中文正文（学科通用）。
 - `assets/make_paper.pl ...`：一体化生成+（可选）内嵌图+打包+自检，固定16题版式。**执行**它，勿读进上下文。
 
@@ -80,7 +84,7 @@ exp=解析正文（逐项对/错，可含“易错点：…”）
 - 分节模型：`<w:sectPr>` 管辖其**之前**的内容；而其中 `<w:type>` 决定**该 sectPr 所代表那一节的“起始方式”**（不是下一节）。所以要让**题目**紧接答题卡同页，必须把**题目节**的 sectPr 设 `continuous`；解析另起一页则把**末节(解析)** 的 sectPr 设默认 `nextPage`。踩过的坑：曾把 `continuous` 放在答题卡节、题目节留 `nextPage`，结果题目被顶到新页、答题卡下方一大片空白。
 - **答题卡(表格)与后续之间不要塞空段**（v2 的 `tbl.para_gap()` 会造成答题卡下留白），直接接 continuous 分节即可让题目紧随。
 - 题肢顶格：`para_item` 用无缩进的 PPR（旧的 `$PPRI` 带 `ind left=340` 已弃用）。
-- 姓名行 2 倍高：单独 `para_nameline` 用 `spacing line=480 auto`。
+- 姓名行书写空间：单独 `para_nameline` 使用 `spacing line=720 lineRule=atLeast`；答题卡填答案行的 `--ansh` 默认 720 是另一处高度，二者不要混改。
 - 打包**必须**用 `IO::Compress::Zip` OO 接口 `new(Name=>)`+逐个 `newStream(Name=>)`；`zip(...,Append=>1)` 会生成畸形包。
 - 内嵌图片顺序：写 media → rels 追加新 rId(现有最大+1) → Content_Types 补 Default → 根补 `xmlns:wp/a/pic`；extent 用 EMU(twips×635、px×9525)按栏宽等比；任一失败 `eval` 捕获后降级占位，不阻断。
 - `local $/` 写在文件作用域会泄漏→“解析到0题”；脚本用 `do{}` 包住。content.txt CRLF 已 `s/\r$//`+去 BOM。
@@ -90,4 +94,4 @@ exp=解析正文（逐项对/错，可含“易错点：…”）
 脚本打印 `questions= / answerbox= / xml_wellformed= / 答题卡+题目估算≈N页`，估算>2 会 WARN。二次确认：
 - `unzip -t "<out.docx>"` 无错误；
 - 解压后看 `word/document.xml`：中文不乱码、`grep -o 'w:trHeight w:val="720"'`、`grep -o 'w:line="480"'`、`grep -o '<w:cols w:num="[0-9]*"'` 依次为 1→2→1、题号 1..16、题肢顶格分行、图片占位/内嵌。
-- 无法离线数页数：以 Word 打开为准，超页用 `--sz 18`。
+- 无法离线数页数时，以 Word/WPS 打开为准，超页用 `--sz 18`；没有实际运行 Perl 或打开 docx 时，只能声明“静态复核”，不能声明“已生成、已排版验证”。

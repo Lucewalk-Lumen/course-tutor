@@ -19,6 +19,11 @@
   const SKIN_CHANGE_EVENT = "kb-skin-change";
 
   /* ---------- 小工具 ---------- */
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/\"/g, "&quot;").replace(/'/g, "&#39;");
+  }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function hexToRgb(hex) {
     let h = String(hex || "").trim().replace("#", "");
@@ -287,12 +292,25 @@
     try { pack = JSON.parse(text); } catch (e) { return { ok: false, msg: "JSON 解析失败" }; }
     if (!pack || pack.format !== "kb-skin-pack") return { ok: false, msg: "格式不符：缺少 format=kb-skin-pack" };
     if (Number(pack.version) !== 1) return { ok: false, msg: "版本不符：仅支持 version=1" };
-    if (!pack.accent || !pack.base) return { ok: false, msg: "缺少 accent/base 颜色输入" };
+    if (!/^#[0-9a-f]{6}$/i.test(String(pack.accent || "")) ||
+        !/^#[0-9a-f]{6}$/i.test(String(pack.base || ""))) {
+      return { ok: false, msg: "accent/base 必须是 #RRGGBB 格式的颜色" };
+    }
+    const cleanText = (v, fallback, max) => typeof v === "string" && v.trim()
+      ? v.trim().slice(0, max) : fallback;
+    const words = Array.isArray(pack.words)
+      ? pack.words.filter(w => typeof w === "string").map(w => w.trim().slice(0, 12)).filter(Boolean).slice(0, 12)
+      : [];
     const id = "custom-" + Date.now().toString(36);
     registerTheme(id, {
-      id, name: pack.name || "导入主题", icon: pack.icon || "◇", badge: "自建",
-      tagline: pack.tagline || "皮肤包导入", words: pack.words || [],
-      accent: pack.accent, base: pack.base,
+      id,
+      name: cleanText(pack.name, "导入主题", 12),
+      icon: cleanText(pack.icon, "◇", 4),
+      badge: "自建",
+      tagline: cleanText(pack.tagline, "皮肤包导入", 60),
+      words,
+      accent: String(pack.accent),
+      base: String(pack.base),
     });
     applySkin(id);
     return { ok: true, id };
@@ -375,10 +393,10 @@
     });
   }
   function themeRow(id, name, icon, tagline, active, extra) {
-    return '<div class="theme-row' + (active ? " on" : "") + '" data-id="' + id + '" role="button" tabindex="0">' +
-      '<span class="theme-ic" aria-hidden="true">' + icon + '</span>' +
-      '<span class="theme-nm">' + name + (extra || "") + '</span>' +
-      '<span class="theme-tg">' + tagline + '</span>' +
+    return '<div class="theme-row' + (active ? " on" : "") + '" data-id="' + esc(id) + '" role="button" tabindex="0">' +
+      '<span class="theme-ic" aria-hidden="true">' + esc(icon) + '</span>' +
+      '<span class="theme-nm">' + esc(name) + (extra || "") + '</span>' +
+      '<span class="theme-tg">' + esc(tagline) + '</span>' +
       (id !== "sea" ? '<button type="button" class="theme-row-act" data-act="export" title="导出皮肤包">' + SVG_EXPORT + '</button>' : '') +
       '</div>';
   }

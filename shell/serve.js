@@ -21,6 +21,10 @@ function serve(req, res) {
   let u;
   try { u = decodeURIComponent(req.url.split('?')[0].split('#')[0]); }
   catch (e) { u = req.url.split('?')[0]; }
+  // 仅本地预览用：不向外暴露启动脚本与服务器自身源码。
+  if (/^\/(?:serve\.js|start-win\.bat|start-mac\.command)$/i.test(u)) {
+    res.writeHead(403); res.end('forbidden'); return;
+  }
   if (u === '/__ping') { lastPing = Date.now(); res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('pong'); return; }
   if (u === '/' || u === '') u = '/index.html';
   const fp = path.join(ROOT, path.normalize(u));

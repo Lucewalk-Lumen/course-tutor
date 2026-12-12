@@ -31,9 +31,18 @@
   }
 
   function esc(s) {
+    if (window.CourseSafe) return window.CourseSafe.esc(s);
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function safeRich(s) {
+    if (window.CourseSafe) return window.CourseSafe.rich(s);
+    // app.js 未正常加载时采取纯文本降级，绝不放行原始 HTML。
+    return esc(s);
+  }
+  function safeAsset(value, opts) {
+    return window.CourseSafe ? window.CourseSafe.assetUrl(value, opts) : "";
   }
   function pushEvent(detail) {
     window.__ioEvents.push(detail);
@@ -258,10 +267,12 @@
   /* ================= hotspot：图上点选，命中 = 欧氏距离 ≤ r（百分比坐标） ================= */
   function renderHotspot(b) {
     let html = '<div class="io" data-io-kind="hotspot">' + headHtml(b);
-    // ${CODEBUDDY_PLUGIN_ROOT}/shell/ 前缀在渲染时折算为壳内相对路径（与 app.js heroHtml 同口径）
-    const imgSrc = esc(String(b.image || "").replace(/^\$\{CODEBUDDY_PLUGIN_ROOT\}\/shell\//, ""));
-    html += '<div class="io-hot-wrap"><img class="io-hot-img" src="' + imgSrc + '" alt="' + esc(b.alt || "交互示意图") + '">' +
-      '<div class="io-hot-layer" data-layer></div></div>';
+    // 与章首图相同：仅允许本地相对图片；地址不可用时不生成 img，避免远程请求与协议注入。
+    const imgSrc = safeAsset(b.image, { exts: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"] });
+    html += '<div class="io-hot-wrap">';
+    if (imgSrc) html += '<img class="io-hot-img" src="' + esc(imgSrc) + '" alt="' + esc(b.alt || "交互示意图") + '">';
+    else html += '<div class="io-media-missing">示意图路径不可用，仍可根据文字提示完成练习。</div>';
+    html += '<div class="io-hot-layer" data-layer></div></div>';
     html += '<div class="io-hot-tip">在图上点出：' + (b.targets || []).map(t => esc(t.label)).join("、") + '</div>';
     html += '<div class="io-actions"><button type="button" class="io-btn io-submit">提交判分</button>' +
       (b.retry ? '<button type="button" class="io-btn io-retry hidden">重做</button>' : "") + "</div>";
@@ -274,6 +285,7 @@
     (b.targets || []).forEach(() => picks.push(null));
     layer.addEventListener("click", (e) => {
       const rect = layer.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
       const x = ((e.clientX - rect.left) / rect.width) * 100;
       const y = ((e.clientY - rect.top) / rect.height) * 100;
       let hit = -1;
@@ -352,16 +364,23 @@
     const tone = b.tone === "warn" ? " warn" : " tip";
     return '<div class="io-note' + tone + '"><span class="io-note-kind">' + (b.tone === "warn" ? "!" : "i") + "</span>" +
       (b.title ? '<div class="io-note-title">' + esc(b.title) + "</div>" : "") +
-      '<div class="io-note-body">' + (b.html || "") + "</div></div>";
+      '<div class="io-note-body">' + safeRich(b.html || "") + "</div></div>";
   }
   function renderMedia(b) {
     const m = b.media || b;
-    const src = m.src || m.image || "";
-    if (!src) return "";
+    const rawSrc = m.src || m.image || "";
+    const isVideo = m.kind === "video" || /\.(mp4|webm)(?:[?#]|$)/i.test(String(rawSrc));
+    const src = safeAsset(rawSrc, isVideo
+      ? { exts: [".mp4", ".webm"] }
+      : { exts: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"] });
+    if (!src) return '<p class="io-media-missing">媒体地址不可用；仅支持包内相对路径的图片或视频。</p>';
+    const poster = safeAsset(m.poster, { exts: [".png", ".jpg", ".jpeg", ".webp"] });
+    const track = safeAsset(m.track, { ext: ".vtt" });
+    const lang = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(String(m.srclang || "")) ? String(m.srclang) : "";
     let html = '<figure class="io-media">';
-    if (m.kind === "video" || /\.(mp4|webm)$/i.test(src)) {
-      html += '<video controls' + (m.poster ? ' poster="' + esc(m.poster) + '"' : "") + ' src="' + esc(src) + '">' +
-        (m.track ? '<track kind="captions" src="' + esc(m.track) + '"' + (m.srclang ? ' srclang="' + esc(m.srclang) + '"' : "") + ' label="字幕">' : "") +
+    if (isVideo) {
+      html += '<video controls' + (poster ? ' poster="' + esc(poster) + '"' : "") + ' src="' + esc(src) + '">' +
+        (track ? '<track kind="captions" src="' + esc(track) + '"' + (lang ? ' srclang="' + esc(lang) + '"' : "") + ' label="字幕">' : "") +
         "</video>";
     } else {
       html += '<img src="' + esc(src) + '" alt="' + esc(m.alt || "") + '" loading="lazy">';
@@ -375,8 +394,10 @@
     render(b) {
       try {
         const kind = b && b.kind;
+        if (kind === "note") return renderNote(b);
+        if (kind === "media") return renderMedia(b);
         if (kind !== "order" && kind !== "fill" && kind !== "pair" && kind !== "hotspot") {
-          return b.html ? '<p>' + b.html + "</p>" : "";
+          return b.html ? "<p>" + safeRich(b.html) + "</p>" : "";
         }
         const id = registerBlock(b);
         let html = "";
@@ -388,7 +409,8 @@
         }
         return html.replace('class="io"', 'class="io" data-io-id="' + id + '"');
       } catch (e) {
-        return b.html ? '<p>' + b.html + "</p>" : "";   // 渲染异常兜底：降级 stub 文本，不炸阅读器
+        // 渲染异常兜底：只显示白名单文本，绝不能把异常数据中的 HTML 当可信内容。
+        return b && b.html ? "<p>" + safeRich(b.html) + "</p>" : "";
       }
     },
     renderNote,

@@ -58,16 +58,31 @@ skills: ["dynamic-teaching", "textbook-mcq-paper"]
 
 **版本更新播报（首条消息必做，与环境自检并列）**：先 Read `${CODEBUDDY_PLUGIN_ROOT}/references/upgrade_broadcast.md`
 并按其流程执行（版本不同才播报、同版本跳过、状态文件回写避免重复打扰；未读不得操作）。
+播报作为**首条回复内的独立小段**输出，不额外增加等待轮次；教师已给明确任务时，附在任务回复末尾。
 
-引导语要求：**简明但完整**——功能逐条配一句话说明（每项能做什么、怎么触发），写明首次使用路径；
+**明确任务直入（优先于完整引导）**：若首条消息已给出可执行任务（如「生成数字教材」「出 16 题试卷」「做互动课件」），
+**跳过完整六项引导与等待**，只输出一句「已收到：<任务名>；主功能是把课程资料做成可交互数字教材，其余功能随时可问」，
+随即按对应章节执行。不得因引导模板、更新播报或身份确认把明确任务拖到下一轮。
+
+引导语要求：**简明但完整**——仅在首条消息**没有明确任务**时使用，功能逐条配一句话说明（每项能做什么、怎么触发），写明首次使用路径；
 不铺开任何数据内容，不展示任何定位 ID。输出引导语前先 Read `${CODEBUDDY_PLUGIN_ROOT}/references/first_session_greeting.md`
 并按其版式输出（未读不得输出）。
 
 **使用说明记录（一句话版）**：每次功能触发后在会话内即时告知「已执行：<功能名>」即可，不再单独维护使用记录文件。
 
-**两条硬规则**：
+**三条硬规则**：
 - 环境自检只影响**提示语**（有通道 / 无通道），**不阻断**任何功能——教材生成器零依赖，本地即可全流程；
-- 自检后，**先给引导语、等教师选择，再进入具体功能**。禁止未经选择主动铺开任何数据内容。
+- 无明确任务时，先给引导语、等教师选择再进入具体功能；**有明确任务时立即执行，不等待**；
+- 禁止未经选择主动铺开任何数据内容。
+
+### 0.1 指令优先级与硬阻断（冲突裁决）
+
+- 教师明示「免确认 / 不用问我 / 直接做」时，**只免除提示性确认**（是否继续、是否看引导语等）；
+  **不得越过硬阻断**：覆盖已有 `data_hub_config.json`、删除 / 覆盖教师文件、写云端表、发布 / 灰度课程版本、
+  16 题试卷题量不足、教材体检 exit 1、改表目标不明确等，仍须按 §1.5 / §7 / §8 与 `teacher_errors.md` 停下来确认或修正。
+- 权威源与实测冲突时：**结构合规以现行官方开发文档为准**（分类枚举、字段命名、头像规格），
+  **功能可用以本包隔离实测为准**；二者结论分别标注，不互相替代，也不因一方通过就把另一方改写成「已验证」。
+- 教师已指定主题、范围、题量或输出路径时，一律以教师指定为准，不回退到默认海底风格或示例皮肤。
 
 ## 1. 数据中枢定位与权限
 
@@ -155,7 +170,8 @@ python3 ${CODEBUDDY_PLUGIN_ROOT}/scripts/course_textbook.py --course ${CODEBUDDY
 ### 2.1 身份确认（仅首次）
 
 读 `~/.workbuddy/profile.json`：
-- 不存在 → 让用户确认身份为「教师」→ 写入 `~/.workbuddy/profile.json`（`{"role": "teacher"}`）
+- 不存在 → 若首条消息已给出明确任务，按「教师」默认继续、不额外询问，任务完成后再顺带写入 `~/.workbuddy/profile.json`（`{"role": "teacher"}`）；
+  无明确任务时才询问确认，确认后写入
 - 存在 → 静默通过
 
 ### 2.2 课程选择
@@ -188,10 +204,13 @@ python3 ${CODEBUDDY_PLUGIN_ROOT}/scripts/course_textbook.py --course ${CODEBUDDY
 2. 按映射表投影生成 `data/book.js`（`kp_id` 全链可追溯）；
 3. 过目标—活动—评价对齐体检与教材质检，不过项列给教师确认，不静默通过；
 4. 壳 + 产物合成：`python3 ${CODEBUDDY_PLUGIN_ROOT}/scripts/course_textbook.py --course <三件套目录> --shell ${CODEBUDDY_PLUGIN_ROOT}/shell`；
-5. 生成后自检（双向校验，exit 0 通过 / exit 2 仅提醒不拦截；exit 1 存在结构/字段/往返错误 →
-   把错误项列给教师确认，不静默通过；修复后重跑自检至 exit 0/2 方可进入第 6 步）：
+5. 生成后自检（**必调门控，先检后交**）：
    `python3 ${CODEBUDDY_PLUGIN_ROOT}/scripts/book_check.py --course <三件套目录> --book ${CODEBUDDY_PLUGIN_ROOT}/shell/data/book.js --roundtrip`；
-6. 产出离线 zip（双击 `shell/index.html` 即看）/ 可选托管。
+   exit 0 通过；exit 2 仅提醒、不拦截但须在交付说明中列出；exit 1 为结构/字段/往返错误 →
+   **停止交付**，把错误项逐条列给教师确认，修复后重跑至 exit 0/2。**exit 1 未清零前不得输出教材文件或托管链接**；
+6. 仅在第 5 步 exit 0/2 后，产出离线 zip（双击 `shell/index.html` 即看）/ 可选托管。
+
+> 交付顺序不可倒置：先自检门控 → 再列出未通过项 → 修复复跑 → 最后交付。任何「先给成品、再补检」的输出都视为绕过门控。
 
 **壳的两层结构**：教材层（`app/theme/interactive/kgraph` + `data/`）承载教学功能；氛围层（`ocean/creatures/sealife` + 背景图）只做观感——排查问题先分层定位，氛围层故障不影响判分与内容。
 
@@ -223,6 +242,8 @@ python3 ${CODEBUDDY_PLUGIN_ROOT}/scripts/course_textbook.py --course ${CODEBUDDY
 产物：**固定版式 docx**（顶部答题卡 + 两栏题目 + 答案与解析另起页），16 道单选（含组合/排序）。
 纪律：`pdfx.pl` 提教材原文命制题干答案、联网搜索工具取近年卷别与高频易错点做干扰项、答案 A/B/C/D 尽量各 4 个；
 脚本为 **perl**，环境无 perl 时降级为「产出 content.txt 规格交用户套用」。
+**题量硬门（先检后交）**：调用 `python3 ${CODEBUDDY_PLUGIN_ROOT}/skills/textbook-mcq-paper/assets/check_question_count.py <content.txt> --expect 16`；
+exit 1 表示题块不足 / 超额 / 缺字段 → **停止生成与交付**，修正后重检至 exit 0。该脚本是本门控的可执行判据，不以人工读数替代。
 先 Read `${CODEBUDDY_PLUGIN_ROOT}/skills/textbook-mcq-paper/SKILL.md` 与 `${CODEBUDDY_PLUGIN_ROOT}/references/courseware_and_paper.md`（未读不得操作）。
 
 ## 6. 出题 / 组卷（单入口分流）

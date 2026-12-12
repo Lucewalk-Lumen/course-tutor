@@ -24,22 +24,41 @@ def _read_json(path):
         return json.load(f)
 
 def _extract_json_blocks(md_path):
-    """从 markdown 里抽 ```json 围栏块并解析；无则返回 []。"""
+    """抽取题集围栏块。
+
+    明确标记为 json 的块是课程输入：解析失败或顶层不是数组/对象时必须报错，
+    不能静默跳过而导致题目丢失。未标语言的围栏仍兼容旧格式，只有可解析的
+    JSON 数组/对象才采纳；text/bash 等其他语言的说明块直接忽略。
+    """
     if not os.path.exists(md_path):
         return []
     with open(md_path, "r", encoding="utf-8") as f:
         txt = f.read()
     out = []
-    for m in re.finditer(r"```(?:json)?\s*(.*?)```", txt, re.S):
-        blob = m.group(1).strip()
+    for m in re.finditer(r"```([^\n`]*)\n?(.*?)```", txt, re.S):
+        lang = m.group(1).strip().lower()
+        if lang and lang != "json":
+            continue
+        blob = m.group(2).strip()
         try:
             data = json.loads(blob)
-            if isinstance(data, list):
-                out.extend(data)
-            elif isinstance(data, dict):
-                out.append(data)
-        except Exception:
-            continue  # 非 JSON 围栏忽略
+        except ValueError as ex:
+            if lang == "json":
+                line = txt.count("\n", 0, m.start(2)) + 1
+                raise ValueError(
+                    f"{md_path}:{line} 的 json 题集块无法解析：{ex}"
+                ) from ex
+            continue  # 未标语言的普通说明围栏允许不是 JSON
+        if isinstance(data, list):
+            out.extend(data)
+        elif isinstance(data, dict):
+            out.append(data)
+        elif lang == "json":
+            line = txt.count("\n", 0, m.start(2)) + 1
+            raise ValueError(
+                f"{md_path}:{line} 的 json 题集块顶层必须是数组或对象，"
+                f"实际为 {type(data).__name__}"
+            )
     return out
 
 def _clean(s):
@@ -110,6 +129,11 @@ def build_book(cfg, hub, testset, quiz, warns, course_dir="", notes=None):
                 if 1 <= gi <= len(goal_used):
                     goal_used[gi - 1] = True
             secs.append({"num": s["num"], "title": _clean(s.get("title")), "goalRefs": goal_refs, "blocks": blocks})
+
+        # 同一 KP 可在多个小节复用，但章级概念/题目只能生成一次。
+        # all_kp 同时驱动 concepts、quiz、questions 与 case；按首次出现顺序去重，
+        # 避免跨节引用导致同一道题在章级重复出现（各小节正文仍保留各自 kp_ids）。
+        all_kp = list(dict.fromkeys(all_kp))
 
         # 概念卡（按本章 kp 生成，tags 带 kp_id 与布鲁姆层）
         concepts = []
@@ -426,8 +450,11 @@ def main():
     d = args.course
     cfg = _read_json(os.path.join(d, "config.json"))
     hub = _read_json(os.path.join(d, "knowledge_hub.json"))
-    testset = _extract_json_blocks(os.path.join(d, "socratic_testset.md"))
-    quiz = _extract_json_blocks(os.path.join(d, "quiz_bank.md"))
+    try:
+        testset = _extract_json_blocks(os.path.join(d, "socratic_testset.md"))
+        quiz = _extract_json_blocks(os.path.join(d, "quiz_bank.md"))
+    except (OSError, ValueError) as ex:
+        raise SystemExit(f"[输入错误] 题集 JSON 解析失败，已停止生成：{ex}")
 
     route_warns = []
     route_notes = []
@@ -463,7 +490,12 @@ def main():
     for w in warns: print("[质检·提醒] " + w)
     for n in route_notes: print("[封面·提示] " + n)
     for e in errs:  print("[质检·错误] " + e)
-    print(f"[完成] 章节 {len(book['chapters'])} · 概念 {sum(len(c['concepts']) for c in book['chapters'])} · 自测 {sum(len(c['mcq']) for c in book['chapters'])} · 引导题 {sum(len(c['questions']) for c in book['chapters'])}")
+    io_total = sum(1 for c in book["chapters"] for s in c.get("sections", [])
+                   for b in s.get("blocks", []) if b.get("type") == "io")
+    auto_total = sum(len(c.get("autoCover", [])) for c in book["chapters"])
+    print(f"[完成] 章节 {len(book['chapters'])} · 概念 {sum(len(c['concepts']) for c in book['chapters'])} · "
+          f"章级选择题 {sum(len(c['mcq']) for c in book['chapters'])} · 互动块 {io_total} · "
+          f"引导/自检题 {sum(len(c['questions']) for c in book['chapters'])}（含自动补配 {auto_total}）")
     if edges:
         print(f"[星图边] 已写入 meta.graphEdges {len(edges)} 条（kp_id 全链可追溯）")
     # 布鲁姆层级目标覆盖

@@ -11,41 +11,92 @@
   const esc = (s) => String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  // 富文本块只允许无属性白名单标签；带属性、未知标签与事件处理器一律保留为文本。
+  const safeRich = (s) => esc(s).replace(/&lt;(\/?(?:strong|b|em|i|u|br|code|pre|ul|ol|li|blockquote|p|span))&gt;/gi, "<$1>");
+  // 课程资源只走同源相对路径；HTML 转义不能阻止 javascript:、data: 或协议相对 URL。
+  function safeAssetUrl(value, opts) {
+    opts = opts || {};
+    let raw = String(value == null ? "" : value).trim();
+    if (!raw) return "";
+    raw = raw.replace(/^\$\{CODEBUDDY_PLUGIN_ROOT\}\/shell\//, "");
+    if (/[\u0000-\u001f\u007f\\]/.test(raw)) return "";
+    let decoded = raw;
+    try {
+      for (let i = 0; i < 3; i++) {
+        const next = decodeURIComponent(decoded);
+        if (next === decoded) break;
+        decoded = next;
+      }
+    } catch (e) { return ""; }
+    if (!decoded || /[\u0000-\u001f\u007f\\]/.test(decoded)) return "";
+    if (/^[a-z][a-z0-9+.-]*:/i.test(decoded) || decoded.startsWith("//")) return "";
+    if (decoded.startsWith("/") || /^[a-z]:/i.test(decoded)) return "";
+    const parts = decoded.split("/");
+    if (parts.some(p => p === "..")) return "";
+    const pathOnly = decoded.split(/[?#]/, 1)[0];
+    if (opts.prefix && !pathOnly.toLowerCase().startsWith(opts.prefix)) return "";
+    const exts = opts.exts || (opts.ext ? [opts.ext] : null);
+    if (exts && !exts.some(ext => pathOnly.toLowerCase().endsWith(ext))) return "";
+    return raw;
+  }
+  function safeColor(value, fallback) {
+    const s = String(value == null ? "" : value).trim();
+    return /^#[0-9a-f]{6}$/i.test(s) ? s : fallback;
+  }
+  // 供后加载的 interactive.js / kgraph.js 复用同一套校验；不新增脚本文件，不改变包文件集合。
+  window.CourseSafe = Object.freeze({ esc, rich: safeRich, assetUrl: safeAssetUrl, color: safeColor });
   const CN = ["零","一","二","三","四","五","六","七","八","九","十","十一","十二"];
 
-  /* ================= 章首导读语音（Web Speech API · 纯本地，无音频文件） =========
-     浏览器内置 TTS；中文音色缺失时回退到系统默认。仅朗读"本章导入"，
-     不做全文配音——成本低、离线可用、file:// 亦生效。 */
+  /* ================= 章首导读语音（Web Speech API · 本机音色优先） =========
+     浏览器或系统 TTS；优先 localService 音色。标注“在线”的音色可能由浏览器、
+     操作系统或其语音云服务处理朗读文本；没有本机音色时由用户自行选择是否使用。 */
   const SPEECH = (function () {
     const synth = (typeof window !== "undefined" && window.speechSynthesis) || null;
     let voices = [], activeBtn = null, token = 0, keep = null, chosenURI = null;
     function supported() { return !!synth; }
     function loadVoices() { if (synth) { try { voices = synth.getVoices() || []; } catch (e) { voices = []; } } return voices; }
-    // 偏好神经网络/自然音色；其次 Microsoft 在线中文；再次任意 zh
+    function isOnlineVoice(v) {
+      if (v && v.localService === false) return true;
+      const n = String((v && (v.name || "") + " " + (v.voiceURI || "")) || "");
+      return /online|cloud|remote|云端|在线/i.test(n);
+    }
+    // 本机服务优先；在线/云端/远程音色降权。自然音色只作小幅排序，不压倒隐私偏好。
     function voiceScore(v) {
       const n = (v.name || "") + " " + (v.voiceURI || "");
       let s = 0;
-      if (/natural/i.test(n)) s += 120;
-      if (/neural|online|云端/i.test(n)) s += 70;
-      if (/xiaoxiao|yunxi|yunjian|xiaoyi|yunxia|yunfeng|hibiki|nanping|liaoning|shijing/i.test(n)) s += 45;
-      if (/google.*(普通话|mandarin|zh)/i.test(n)) s += 30;
+      if (v.localService === true) s += 200;
+      if (isOnlineVoice(v)) s -= 160;
+      if (/natural|neural/i.test(n)) s += 12;
+      if (/xiaoxiao|yunxi|yunjian|xiaoyi|yunxia|yunfeng|hibiki|nanping|liaoning|shijing/i.test(n)) s += 8;
+      if (/google.*(普通话|mandarin|zh)/i.test(n)) s += 5;
       if (/^zh[-_]CN/i.test(v.lang)) s += 20; else if (/^zh/i.test(v.lang)) s += 10;
       return s;
     }
     function pickVoice() {
       if (!voices.length) loadVoices();
-      if (chosenURI === null) { try { chosenURI = store.get("voice", "") || ""; } catch (e) { chosenURI = ""; } }
+      manualVoiceURI();
+      // 用户明确选择优先于自动隐私排序，包括手动选择的在线音色。
       if (chosenURI) {
         const m = voices.find(v => (v.voiceURI || v.name) === chosenURI);
         if (m) return m;
       }
-      const zh = voices.filter(v => /^zh/i.test(v.lang) || /Chinese|中文|普通话|粤语| Mandarin/i.test(v.name || ""));
+      const isZh = v => /^zh|^yue|^cmn/i.test(v.lang || "") || /Chinese|中文|普通话|粤语|Mandarin|Cantonese/i.test(v.name || "");
+      const localZh = voices.filter(v => v.localService === true && isZh(v));
+      if (localZh.length) {
+        localZh.sort((a, b) => voiceScore(b) - voiceScore(a));
+        return localZh[0];
+      }
+      const zh = voices.filter(isZh);
       zh.sort((a, b) => voiceScore(b) - voiceScore(a));
       return zh[0] || (voices[0] || null);
     }
     function listVoices() { if (!voices.length) loadVoices(); return voices.slice(); }
+    function manualVoiceURI() {
+      if (chosenURI === null) { try { chosenURI = store.get("voice", "") || ""; } catch (e) { chosenURI = ""; } }
+      return chosenURI;
+    }
     function setVoice(uri) { chosenURI = uri || null; try { store.set("voice", uri || ""); } catch (e) {} }
-    function currentVoiceURI() { return chosenURI || (pickVoice() ? (pickVoice().voiceURI || pickVoice().name) : ""); }
+    function currentVoiceURI() { return manualVoiceURI() || (pickVoice() ? (pickVoice().voiceURI || pickVoice().name) : ""); }
     // 按句读切分，长句聚合到约 26 字，使引擎产生自然停顿，并规避 Chrome 长语音截断
     function chunk(s) {
       const withBreaks = s.replace(/([。！？；])/g, "$1\n");
@@ -119,8 +170,9 @@
       if (typeof synth.onvoiceschanged !== "undefined") synth.onvoiceschanged = loadVoices;
       document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
     }
-    return { supported, speak, speakChapter, stop, listVoices, setVoice, currentVoiceURI };
+    return { supported, speak, speakChapter, stop, listVoices, setVoice, currentVoiceURI, manualVoiceURI, pickVoice, voiceScore, isOnlineVoice };
   })();
+  window.CourseSpeech = SPEECH;
 
   function ttsBtnHtml(id) {
     const dis = SPEECH.supported() ? "" : ' disabled title="当前浏览器不支持语音朗读"';
@@ -180,9 +232,9 @@
     const crossIn = prevLv && prevLv.id !== myLv.id;
     const crossOut = next && levelOf(next.num).id !== myLv.id;
     let html = '<div class="ch-links-bar">';
-    if (prev) html += '<span class="cl-item cl-prev' + (crossIn ? ' cl-cross' : '') + '">← 前置：<b class="cl-ref" data-ch="' + prev.num + '">第' + CN[prev.num] + '章 ' + prev.title + '</b></span>';
-    if (crossIn) html += '<span class="cl-zone-badge">🌊 跨入' + myLv.name + '</span>';
-    if (next) html += '<span class="cl-item cl-next' + (crossOut ? ' cl-cross' : '') + '">后续：<b class="cl-ref" data-ch="' + next.num + '">第' + CN[next.num] + '章 ' + next.title + '</b> →</span>';
+    if (prev) html += '<span class="cl-item cl-prev' + (crossIn ? ' cl-cross' : '') + '">← 前置：<b class="cl-ref" data-ch="' + esc(prev.num) + '">第' + CN[prev.num] + '章 ' + esc(prev.title) + '</b></span>';
+    if (crossIn) html += '<span class="cl-zone-badge">🌊 跨入' + esc(myLv.name) + '</span>';
+    if (next) html += '<span class="cl-item cl-next' + (crossOut ? ' cl-cross' : '') + '">后续：<b class="cl-ref" data-ch="' + esc(next.num) + '">第' + CN[next.num] + '章 ' + esc(next.title) + '</b> →</span>';
     html += '</div>';
     return html;
   }
@@ -200,7 +252,7 @@
     const zc = {}; BOOK.levels.forEach(lv => zc[lv.id] = all.filter(x => x.zone === lv.id).length);
     let chips = '<button class="cs-chip all' + (glFilter === "all" ? ' active' : '') + '" data-f="all"><span class="cc-t">全部海域</span><span class="cc-c">' + all.length + '</span></button>';
     BOOK.levels.forEach(lv => {
-      chips += '<button class="cs-chip zone' + (glFilter === lv.id ? ' active' : '') + '" data-f="' + lv.id + '" style="--zc:' + (ZC[lv.id] || "#38e1ff") + '"><span class="cc-dot"></span><span class="cc-t">' + esc(lv.name) + '</span><span class="cc-c">' + (zc[lv.id] || 0) + '</span></button>';
+      chips += '<button class="cs-chip zone' + (glFilter === lv.id ? ' active' : '') + '" data-f="' + esc(lv.id) + '" style="--zc:' + (ZC[lv.id] || "#38e1ff") + '"><span class="cc-dot"></span><span class="cc-t">' + esc(lv.name) + '</span><span class="cc-c">' + (zc[lv.id] || 0) + '</span></button>';
     });
     $("#gl-filters").innerHTML = chips;
     $$("#gl-filters .cs-chip").forEach(b => b.onclick = () => { glFilter = b.dataset.f; renderGlossary(); });
@@ -274,7 +326,7 @@
     all.forEach(c => { zoneCounts[primaryZone(c).id] = (zoneCounts[primaryZone(c).id] || 0) + 1; });
     let chips = '<button class="cs-chip all' + (csFilter === "all" ? ' active' : '') + '" data-f="all"><span class="cc-t">全部海域</span><span class="cc-c">' + all.length + '</span></button>';
     BOOK.levels.forEach(lv => {
-      chips += '<button class="cs-chip zone' + (csFilter === lv.id ? ' active' : '') + '" data-f="' + lv.id + '" style="--zc:' + (ZC[lv.id] || "#38e1ff") + '"><span class="cc-dot"></span><span class="cc-t">' + esc(lv.name) + '</span><span class="cc-c">' + (zoneCounts[lv.id] || 0) + '</span></button>';
+      chips += '<button class="cs-chip zone' + (csFilter === lv.id ? ' active' : '') + '" data-f="' + esc(lv.id) + '" style="--zc:' + (ZC[lv.id] || "#38e1ff") + '"><span class="cc-dot"></span><span class="cc-t">' + esc(lv.name) + '</span><span class="cc-c">' + (zoneCounts[lv.id] || 0) + '</span></button>';
     });
     $("#cs-filters").innerHTML = chips;
     $$("#cs-filters .cs-chip").forEach(b => b.onclick = () => { csFilter = b.dataset.f; renderCases(); });
@@ -285,9 +337,12 @@
       const rel = related.length
         ? '<div class="cs-rel">相关章节 · ' + related.map(x => '第' + CN[x] + '章').join(' ') + '</div>'
         : '<div class="cs-rel">&nbsp;</div>';
-      return '<a class="cs-card" href="' + c.file + '" target="_blank" rel="noopener">' +
-        '<span class="cs-accent"></span><div class="cs-title">' + esc(c.name) + '</div>' + rel +
-        '<div class="cs-open">打开 PDF<span class="cs-open-ic">↗</span></div></a>';
+      const file = safeAssetUrl(c.file, { prefix: "cases/", ext: ".pdf" });
+      const inner = '<span class="cs-accent"></span><div class="cs-title">' + esc(c.name) + '</div>' + rel +
+        '<div class="cs-open">' + (file ? '打开 PDF<span class="cs-open-ic">↗</span>' : '案例文件路径不可用') + '</div>';
+      return file
+        ? '<a class="cs-card" href="' + esc(file) + '" target="_blank" rel="noopener">' + inner + '</a>'
+        : '<div class="cs-card" aria-disabled="true" title="仅允许打开 cases/ 目录内的本地 PDF">' + inner + '</div>';
     };
 
     const zones = BOOK.levels.filter(lv => csFilter === "all" || csFilter === lv.id);
@@ -516,8 +571,8 @@
     const recInner = records.length ? '<div class="dash-record"><div class="dr-title">最近阅读</div><div class="dr-list">' +
       records.slice(0, 6).map(r =>
         '<button class="dr-item" data-ch="' + r.num + '"><span class="dr-no">第' + CN[r.num] + '章</span>' +
-        '<span class="dr-nm">' + esc(r.title) + '</span><span class="dr-bar"><i style="width:' + r.pct + '%"></i></span>' +
-        '<span class="dr-pct">' + r.pct + '%</span></button>').join('') + '</div></div>' : '';
+        '<span class="dr-nm">' + esc(r.title) + '</span><span class="dr-bar"><i style="width:' + esc(r.pct) + '%"></i></span>' +
+        '<span class="dr-pct">' + esc(r.pct) + '%</span></button>').join('') + '</div></div>' : '';
 
     // 继续阅读（并入面板顶部）
     let contTarget = null;
@@ -533,7 +588,7 @@
         '<span class="dp-cont-tag">继续阅读</span>' +
         '<span class="dp-cont-title">第' + CN[ch.num] + '章 ' + esc(ch.title) + '</span>' +
         '<span class="dp-cont-lv">' + esc(lv.name) + '</span></div>' +
-        '<div class="dp-cont-bar"><i style="width:' + Math.max(2, Math.min(100, p.pct)) + '%"></i><span>' + p.pct + '%</span></div>' +
+        '<div class="dp-cont-bar"><i style="width:' + esc(Math.max(2, Math.min(100, p.pct))) + '%"></i><span>' + esc(p.pct) + '%</span></div>' +
         '<button class="dt-btn" id="dp-cont-go">继续 →</button></div>';
     })() : '';
 
@@ -546,8 +601,8 @@
 
     let body = '';
     if (tab === "overview") {
-      let t = tile(reached ? '🔥' : '🎯', '今日阅读', todayMin + ' <span class="dt-u">分钟</span>' + (reached ? ' <span class="dt-ok">已达标</span>' : ''),
-        bar(goalPct) + '<label class="dt-set">目标 <input type="number" class="dd-target" id="dd-target" min="5" max="240" step="5" value="' + d.targetMin + '"> 分</label>');
+      let t = tile(reached ? '🔥' : '🎯', '今日阅读', esc(todayMin) + ' <span class="dt-u">分钟</span>' + (reached ? ' <span class="dt-ok">已达标</span>' : ''),
+        bar(goalPct) + '<label class="dt-set">目标 <input type="number" class="dd-target" id="dd-target" min="5" max="240" step="5" value="' + esc(d.targetMin) + '"> 分</label>');
       t += tile('📖', '阅读进度', chaptersRead + ' <span class="dt-u">/ 12 章</span>', bar(pRead));
       t += tile('🔥', '连续打卡', streak + ' <span class="dt-u">天</span>', '');
       body = '<div class="dash-tiles">' + t + '</div>' + recInner;
@@ -619,8 +674,9 @@
   function heroHtml(ch) {
     if (ch.image) {
       const lv = levelOf(ch.num);
-      const src = esc(String(ch.image).replace(/^\$\{CODEBUDDY_PLUGIN_ROOT\}\/shell\//, ""));
-      return `<figure class="ch-hero"><img src="${src}" alt="${esc(ch.title)}配图" loading="lazy" onerror="this.closest('figure').remove()">` +
+      const src = safeAssetUrl(ch.image, { exts: [".png", ".jpg", ".jpeg", ".gif", ".webp"] });
+      if (!src) return "";
+      return `<figure class="ch-hero"><img src="${esc(src)}" alt="${esc(ch.title)}配图" loading="lazy" onerror="this.closest('figure').remove()">` +
              `<figcaption class="hero-cap">第${CN[ch.num]}章 · ${esc(ch.title)} — ${esc(lv.name)}</figcaption></figure>`;
     }
     return "";
@@ -631,7 +687,7 @@
   const MKL = ["A", "B", "C", "D", "E", "F"];
   function mcqHtml(ch) {
     const saved = (store.get("mcq:" + ch.num, {}) || {});
-    let html = `<div class="mcq" data-ch="${ch.num}">
+    let html = `<div class="mcq" data-ch="${esc(ch.num)}">
       <div class="mcq-tools">
         <span class="mcq-score">已答 <b class="mcq-done">0</b> / ${ch.mcq.length} · 正确 <b class="mcq-right">0</b></span>
         <button type="button" class="mcq-reset">清空重做</button>
@@ -652,7 +708,7 @@
       html += `</ul>`;
       if (typeof pick === "number") {
         const correct = pick === m.a;
-        const jump = (!correct && m.sec) ? `<a class="mcq-jump" data-anchor="sec-${m.sec}">→ 重读第${CN[m.sec]}节</a>` : "";
+        const jump = (!correct && m.sec) ? `<a class="mcq-jump" data-anchor="sec-${esc(m.sec)}">→ 重读第${CN[m.sec]}节</a>` : "";
         html += `<div class="mcq-expl"><span class="lbl">${correct ? "回答正确" : "参考答案 " + (MKL[m.a] || m.a + 1)}</span>${esc(m.why || "见对应小节要点。")}${jump}</div>`;
         html = html.replace(`data-i="${i}"`, `data-i="${i}" data-answered="1"`);
       } else {
@@ -677,19 +733,19 @@
     if (pct >= 80) {
       html += '<div class="an-badge an-pass">✅ 掌握良好 (' + right + '/' + total + ' = ' + pct + '%)</div>';
       html += '<p>你已充分理解本章内容，建议进入下一章继续推进。</p>';
-      if (nextCh) html += '<a class="an-action an-next" data-ch="' + nextCh.num + '">🌊 潜入第' + CN[nextCh.num] + '章 ' + nextCh.title + ' →</a>';
+      if (nextCh) html += '<a class="an-action an-next" data-ch="' + nextCh.num + '">🌊 潜入第' + CN[nextCh.num] + '章 ' + esc(nextCh.title) + ' →</a>';
       else html += '<p class="dim">🎉 恭喜完成全部章节！</p>';
     } else if (pct >= 60) {
       html += '<div class="an-badge an-mid">⚠️ 基本掌握 (' + right + '/' + total + ')</div>';
       html += '<p>部分知识点尚需巩固，建议回看答错项对应的小节：</p>';
       const weakSecs = [...new Set(ch.mcq.map((m, i) => rec[i] !== m.a && m.sec ? m.sec : null).filter(Boolean))];
-      html += '<div class="an-links">' + weakSecs.map(s => '<a class="an-jump" data-anchor="sec-' + s + '">第' + CN[s] + '节</a>').join(' ') + '</div>';
-      if (nextCh) html += '<p class="dim">掌握后可继续：<a class="an-next-link" data-ch="' + nextCh.num + '">第' + CN[nextCh.num] + '章 ' + nextCh.title + ' →</a></p>';
+      html += '<div class="an-links">' + weakSecs.map(s => '<a class="an-jump" data-anchor="sec-' + esc(s) + '">第' + CN[s] + '节</a>').join(' ') + '</div>';
+      if (nextCh) html += '<p class="dim">掌握后可继续：<a class="an-next-link" data-ch="' + nextCh.num + '">第' + CN[nextCh.num] + '章 ' + esc(nextCh.title) + ' →</a></p>';
     } else {
       html += '<div class="an-badge an-low">📖 需要深入复习 (' + right + '/' + total + ')</div>';
       html += '<p>本章核心概念理解不足，建议系统回读以下内容：</p>';
       const allSecs = ch.sections.map(s => s.num);
-      html += '<div class="an-links">' + allSecs.map(s => '<a class="an-jump" data-anchor="sec-' + s + '">第' + CN[s] + '节</a>').join(' ') + '</div>';
+      html += '<div class="an-links">' + allSecs.map(s => '<a class="an-jump" data-anchor="sec-' + esc(s) + '">第' + CN[s] + '节</a>').join(' ') + '</div>';
       html += '<p class="dim">回读后点"清空重做"重新自测。</p>';
     }
     html += '</div>';
@@ -749,7 +805,7 @@
           if (!expl) { expl = document.createElement("div"); expl.className = "mcq-expl"; item.appendChild(expl); }
           expl.classList.remove("hidden");
           const ok = j === m.a;
-          const jump = (!ok && m.sec) ? `<a class="mcq-jump" data-anchor="sec-${m.sec}">→ 重读第${CN[m.sec]}节</a>` : "";
+          const jump = (!ok && m.sec) ? `<a class="mcq-jump" data-anchor="sec-${esc(m.sec)}">→ 重读第${CN[m.sec]}节</a>` : "";
           expl.innerHTML = `<span class="lbl">${ok ? "回答正确" : "参考答案 " + (MKL[m.a] || m.a + 1)}</span>${esc(m.why || "见对应小节要点。")}${jump}`;
           const jlink = expl.querySelector(".mcq-jump");
           if (jlink) jlink.addEventListener("click", (e) => { e.preventDefault(); scrollToAnchor(jlink.dataset.anchor); });
@@ -859,12 +915,12 @@
     };
     const opt = (v) => {
       const uri = v.voiceURI || v.name;
-      const online = v.localService ? "" : " ·在线";
+      const online = SPEECH.isOnlineVoice(v) ? " ·可能在线" : (v.localService === true ? " ·本机" : "");
       return `<option value="${esc(uri)}"${uri === cur ? " selected" : ""}>${esc(v.name)}${friendly(v)}（${esc(v.lang)}${online}）</option>`;
     };
     const zh = [], other = [];
     vs.forEach(v => ((/^zh|^yue|^cmn/i.test(v.lang) || /Chinese|中文|普通话|粤语|台|Mandarin|Cantonese/i.test(v.name)) ? zh : other).push(v));
-    sel.innerHTML = `<option value=""${!cur ? " selected" : ""}>自动（推荐自然音色）</option>` +
+    sel.innerHTML = `<option value=""${!SPEECH.manualVoiceURI() ? " selected" : ""}>自动（优先本机音色）</option>` +
       (zh.length ? `<optgroup label="中文 / 方言">${zh.map(opt).join("")}</optgroup>` : "") +
       (other.length ? `<optgroup label="其他语言">${other.map(opt).join("")}</optgroup>` : "");
     // 报告四种目标方言可用性
@@ -880,7 +936,8 @@
     if (note) {
       const miss = Object.keys(avail).filter(k => !avail[k]);
       note.innerHTML = "本机可选方言：" + Object.entries(avail).map(([k, v]) => `${k}<b style="color:${v ? "#37c46a" : "#ff8a8a"}">${v ? "✔" : "✘"}</b>`).join("　") +
-        (miss.length ? `<br>缺失（${miss.join("、")}）需：①用 Microsoft Edge 且已装对应语音包；或 ②预生成音频。浏览器内置 TTS 不提供这些方言。` : "");
+        (miss.length ? `<br>缺失（${miss.join("、")}）需：①用 Microsoft Edge 且已装对应语音包；或 ②预生成音频。浏览器内置 TTS 不提供这些方言。` : "") +
+        "<br>「可能在线」的音色由浏览器或系统语音服务处理，朗读内容可能离开本机；自动模式优先选择本机音色，你仍可手动指定。";
     }
   }
   function bindReadingSettings() {
@@ -1204,12 +1261,13 @@
 
   function bookCard(ch) {
     const lv = levelOf(ch.num);
+    const chColor = safeColor(ch.color, "#3fc8e8");
     return `
-      <div class="book3d" data-ch="${ch.num}" role="button" tabindex="0"
+      <div class="book3d" data-ch="${esc(ch.num)}" role="button" tabindex="0"
            aria-label="第${CN[ch.num]}章 ${esc(ch.title)}">
-        <div class="inner" style="--c1:${ch.color}cc;--c2:#072a44">
+        <div class="inner" style="--c1:${chColor}cc;--c2:#072a44">
           <div class="face cover">
-            <span class="cover-num" aria-hidden="true">${ch.num}</span>
+            <span class="cover-num" aria-hidden="true">${esc(ch.num)}</span>
             <div class="ch-no">第 ${CN[ch.num]} 章</div>
             <div class="ch-title">${esc(ch.title)}</div>
             <div class="ch-icon">${icon(ch.icon)}</div>
@@ -1346,8 +1404,8 @@
         return { id: l.id, name: z.zone + " · " + l.name, color: z.color, icon: z.icon };
       }));
     $("#shelf-filters").innerHTML = filters.map((f) => `
-      <button class="filter-chip ${state.filter === f.id ? "active" : ""}" data-f="${f.id}">
-        <span class="dot" style="background:${f.color};box-shadow:0 0 8px ${f.color}"></span>${f.icon} ${esc(f.name)}
+      <button class="filter-chip ${state.filter === f.id ? "active" : ""}" data-f="${esc(f.id)}">
+        <span class="dot" style="background:${esc(f.color)};box-shadow:0 0 8px ${esc(f.color)}"></span>${esc(f.icon)} ${esc(f.name)}
       </button>`).join("");
     $$("#shelf-filters .filter-chip").forEach((b) =>
       b.addEventListener("click", () => { state.filter = b.dataset.f; renderShelf(); }));
@@ -1363,7 +1421,7 @@
       if (!chs.length) return "";
       const z = zoneOf(lv.id);
       return `
-        <section class="shelf-section zone-${lv.id} biome"
+        <section class="shelf-section zone-${esc(lv.id)} biome"
                  style="--zc:${z.color};--zc1:${z.c1};--zc2:${z.c2};--zline:${z.line}">
           ${depthScaleHtml(z.zone)}
           <div class="shelf-label">
@@ -1397,9 +1455,10 @@
     if (!ch) return show("shelf");
     state.chapter = ch;
     const lv = levelOf(ch.num);
+    const chColor = safeColor(ch.color, "#3fc8e8");
 
     $("#detail-book").innerHTML = `
-      <div class="inner" style="--c1:${ch.color}cc;--c2:#072a44">
+      <div class="inner" style="--c1:${chColor}cc;--c2:#072a44">
         <div class="face cover">
           <div class="ch-no">第 ${CN[ch.num]} 章 · ${esc(lv.name)}</div>
           <div class="ch-title">${esc(ch.title)}</div>
@@ -1418,7 +1477,7 @@
         <div class="m"><b>${ch.questions.length}</b>思考题</div>
         <div class="m"><b>${Math.max(8, Math.round(ch.chars / 550))}</b>分钟</div>
       </div>
-      <div class="detail-intro"><span class="block-label" style="color:#7de7f5;border-color:rgba(56,225,255,.4)">本章导入</span><br>${ch.intro}</div>
+      <div class="detail-intro"><span class="block-label" style="color:#7de7f5;border-color:rgba(56,225,255,.4)">本章导入</span><br>${esc(ch.intro)}</div>
       <div class="kw-row">${ch.keywords.map((k) => `<span class="kw">${esc(k)}</span>`).join("")}</div>
       <div class="detail-actions">
         <button class="btn primary big" id="btn-read">🌊 潜入阅读</button>
@@ -1441,7 +1500,7 @@
     const toc = [];
     ol.forEach((o, i) => {
       if (o.id === "sec-concepts") toc.push('<div class="toc-div"><span>复习巩固</span></div>');
-      toc.push(`<div class="toc-item" data-anchor="${o.id}">
+      toc.push(`<div class="toc-item" data-anchor="${esc(o.id)}">
         <span class="no">${i + 1}</span><span class="t">${esc(o.label)}${o.count != null ? `（${o.count}）` : ""}</span><span class="arrow">→</span></div>`);
     });
     $("#detail-toc").innerHTML = toc.join("");
@@ -1459,12 +1518,12 @@
       if (listBuf.length) { html += `<ul class="plain">${listBuf.map((li) => `<li>${li}</li>`).join("")}</ul>`; listBuf = []; }
     };
     for (const b of blocks) {
-      if (b.type === "h") { flushList(); html += `<h3 class="sub-heading">${b.html}</h3>`; }
-      else if (b.type === "li") { listBuf.push(b.html); }
-      else if (b.type === "io") { flushList(); html += (window.Interactive ? window.Interactive.render(b) : (b.html ? `<p>${b.html}</p>` : "")); }
-      else if (b.type === "note") { flushList(); html += (window.Interactive ? window.Interactive.renderNote(b) : `<p>${b.html || ""}</p>`); }
-      else if (b.type === "media") { flushList(); html += (window.Interactive ? window.Interactive.renderMedia(b) : `<p>${b.html || ""}</p>`); }
-      else { flushList(); html += `<p>${b.html}</p>`; }
+      if (b.type === "h") { flushList(); html += `<h3 class="sub-heading">${safeRich(b.html)}</h3>`; }
+      else if (b.type === "li") { listBuf.push(safeRich(b.html)); }
+      else if (b.type === "io") { flushList(); html += (window.Interactive ? window.Interactive.render(b) : (b.html ? `<p>${safeRich(b.html)}</p>` : "")); }
+      else if (b.type === "note") { flushList(); html += (window.Interactive ? window.Interactive.renderNote(b) : `<p>${safeRich(b.html || "")}</p>`); }
+      else if (b.type === "media") { flushList(); html += (window.Interactive ? window.Interactive.renderMedia(b) : `<p>${safeRich(b.html || "")}</p>`); }
+      else { flushList(); html += `<p>${safeRich(b.html)}</p>`; }
     }
     flushList();
     return html;
@@ -1484,7 +1543,7 @@
     const csel = $("#chapter-switch");
     if (csel) {
       if (!csel._built) {
-        csel.innerHTML = BOOK.chapters.map(c => `<option value="${c.num}">第${CN[c.num]}章 · ${esc(c.title)}</option>`).join("");
+        csel.innerHTML = BOOK.chapters.map(c => `<option value="${esc(c.num)}">第${CN[c.num]}章 · ${esc(c.title)}</option>`).join("");
         csel._built = true;
         csel.addEventListener("change", () => { const v = +csel.value; if (v) show("reader", { chapter: v }); });
       }
@@ -1495,7 +1554,7 @@
     let navHtml = "";
     ol.forEach((o, i) => {
       if (o.id === "sec-concepts") navHtml += '<div class="side-div"><span>复习巩固</span></div>';
-      navHtml += `<div class="side-item" data-anchor="${o.id}"><span class="n">${i + 1}</span><span class="lb">${esc(o.label)}</span></div>`;
+      navHtml += `<div class="side-item" data-anchor="${esc(o.id)}"><span class="n">${i + 1}</span><span class="lb">${esc(o.label)}</span></div>`;
     });
     const nav = [navHtml];
     $("#reader-toc").innerHTML = nav.join("");
@@ -1510,12 +1569,12 @@
       ${heroHtml(ch)}
       <div id="sec-intro">
         <div class="intro-head"><span class="block-label">本章导入</span></div>
-        <p class="intro-lead">${ch.intro}</p>
+        <p class="intro-lead">${esc(ch.intro)}</p>
       </div>
       ${chapterLinksBar(ch)}
       ${goalsHtml(ch)}`;
     ch.sections.forEach((s) => {
-      body += `<h2 class="sec-heading" id="sec-${s.num}">第${CN[s.num]}节 ${esc(s.title)}</h2>${blocksHtml(s.blocks)}`;
+      body += `<h2 class="sec-heading" id="sec-${esc(s.num)}">第${CN[s.num]}节 ${esc(s.title)}</h2>${blocksHtml(s.blocks)}`;
     });
     body += `<h2 class="sec-heading" id="sec-summary">本章小结</h2>${blocksHtml(ch.summary)}`;
     if (ch.case) {
@@ -1536,7 +1595,7 @@
         const ans = getAnswers()[key] || "";
         const ref = (window.BOOK_ANSWERS || {})[key];
         const hasRef = ref && ref.length;
-        return `<div class="q-item" data-qkey="${key}">
+        return `<div class="q-item" data-qkey="${esc(key)}">
           <div class="q-text">${esc(q)}</div>
           <div class="q-tools">
             <button type="button" class="q-btn" data-act="toggle-answer">✍️ 我的作答</button>
@@ -2029,8 +2088,8 @@
     // 书签
     const bms = getBookmarks();
     $("#panel-bookmarks").innerHTML = bms.length ? bms.map((b) => `
-      <div class="mark-item" data-ch="${b.ch}" data-sec="${b.sec}">
-        <span class="mi-del" data-del="${b.key}" title="删除">×</span>
+      <div class="mark-item" data-ch="${esc(b.ch)}" data-sec="${esc(b.sec)}">
+        <span class="mi-del" data-del="${esc(b.key)}" title="删除">×</span>
         <div class="mi-sec">🔖 第${CN[b.ch]}章 · ${esc(b.title)}</div>
         <div class="mi-time">${fmtTime(b.ts)}</div>
       </div>`).join("")
@@ -2053,8 +2112,8 @@
     // 笔记
     const notes = getNotes();
     $("#panel-notes").innerHTML = notes.length ? notes.map((n) => `
-      <div class="note-item" data-ch="${n.ch}">
-        <span class="ni-del" data-del="${n.id}" title="删除">×</span>
+      <div class="note-item" data-ch="${esc(n.ch)}">
+        <span class="ni-del" data-del="${esc(n.id)}" title="删除">×</span>
         ${n.quote ? `<div class="ni-text" style="color:var(--ink-2)">“${esc(n.quote.slice(0, 60))}${n.quote.length > 60 ? "…" : ""}”</div>` : ""}
         <div class="ni-text">${esc(n.text)}</div>
         <div class="ni-sec">第${CN[n.ch]}章 · ${esc(n.secTitle)} · ${fmtTime(n.ts)}</div>
@@ -2076,8 +2135,8 @@
     const hls = getHighlights();
     const HLDOT = { yellow: "#ffd97a", green: "#6ef7d4", blue: "#8ab4ff" };
     $("#panel-marks").innerHTML = hls.length ? hls.map((h) => `
-      <div class="note-item" data-hid="${h.id}">
-        <span class="ni-del" data-del="${h.id}" title="删除">×</span>
+      <div class="note-item" data-hid="${esc(h.id)}">
+        <span class="ni-del" data-del="${esc(h.id)}" title="删除">×</span>
         <div class="ni-text" style="border-left:3px solid ${HLDOT[h.color] || HLDOT.yellow};padding-left:8px"><span class="hl-tag" style="background:${HLDOT[h.color] || HLDOT.yellow}">${HL_LABEL[h.color] || "重点"}</span>${esc(h.text)}</div>
         <div class="ni-sec">第${CN[h.ch]}章 · ${esc(h.secTitle || "")} · ${fmtTime(h.ts)}</div>
       </div>`).join("")
@@ -2226,7 +2285,7 @@
         for (const t of terms) {
           snippet = esc(snippet).replace(new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<em>${m}</em>`);
         }
-        return `<div class="sr-item" data-ch="${item.ch}" data-anchor="${item.anchor}">
+        return `<div class="sr-item" data-ch="${esc(item.ch)}" data-anchor="${esc(item.anchor)}">
           <div class="sr-path">${esc(item.path)}</div>
           <div class="sr-text">${snippet}…</div>
         </div>`;
